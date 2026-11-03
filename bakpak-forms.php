@@ -1,4 +1,3 @@
-
 <?php
 /**
  * Plugin Name: Bakpak Forms
@@ -21,7 +20,8 @@ define('BPF_PLUGIN_URL', plugin_dir_url(__FILE__));
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-database.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-activator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-deactivator.php';
-require_once BPF_PLUGIN_DIR . 'includes/class-bpf-admin.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-repository.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-forms.php';
 
 register_activation_hook(
     __FILE__,
@@ -33,7 +33,12 @@ register_deactivation_hook(
     array('BPF_Deactivator', 'deactivate')
 );
 
-add_action(
-    'plugins_loaded',
-    array('BPF_Admin', 'init')
-);
+if (is_admin()) {
+    require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-forms.php';
+    require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin.php';
+
+    add_action(
+        'plugins_loaded',
+        array('BPF_Admin', 'init')
+    );
+}
