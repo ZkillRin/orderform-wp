@@ -1,4 +1,13 @@
+
 <?php
+/**
+ * Plugin Name: Bakpak Forms
+ * Description: Create and manage dynamic forms directly from WordPress.
+ * Version: 0.1.0
+ * Author: Bakpak
+ * Text Domain: bakpak-forms
+ */
+
 if (!defined('ABSPATH')) {
     exit;
 }
