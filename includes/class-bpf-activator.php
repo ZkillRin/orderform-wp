@@ -1,0 +1,13 @@
+<?php
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class BPF_Activator
+{
+    public static function activate()
+    {
+        BPF_Database::install();
+    }
+}

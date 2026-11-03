@@ -1,0 +1,30 @@
+<?php
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+define('BPF_VERSION', '0.1.0');
+
+define('BPF_PLUGIN_FILE', __FILE__);
+define('BPF_PLUGIN_DIR', plugin_dir_path(__FILE__));
+define('BPF_PLUGIN_URL', plugin_dir_url(__FILE__));
+
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-database.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-activator.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-deactivator.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-admin.php';
+
+register_activation_hook(
+    __FILE__,
+    array('BPF_Activator', 'activate')
+);
+
+register_deactivation_hook(
+    __FILE__,
+    array('BPF_Deactivator', 'deactivate')
+);
+
+add_action(
+    'plugins_loaded',
+    array('BPF_Admin', 'init')
+);
