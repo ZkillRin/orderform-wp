@@ -1,0 +1,11 @@
+.bpf-inline-action {
+    display: inline-block;
+    margin: 0;
+    vertical-align: middle;
+}
+
+.bpf-inline-action .button-link {
+    padding: 0;
+    line-height: inherit;
+    vertical-align: baseline;
+}
