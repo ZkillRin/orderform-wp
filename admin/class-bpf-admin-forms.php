@@ -28,6 +28,11 @@ class BPF_Admin_Forms
             ? sanitize_key(wp_unslash($_GET['action']))
             : 'list';
 
+        if ($action === 'builder') {
+             BPF_Admin_Editor::render_page();
+             return;
+        }
+
         if ($action === 'create') {
             $form = null;
 
