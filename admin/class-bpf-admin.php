@@ -1,3 +1,4 @@
+
 <?php
 
 if (!defined('ABSPATH')) {
@@ -12,6 +13,7 @@ class BPF_Admin
         add_action('admin_enqueue_scripts', array(__CLASS__, 'enqueue_assets'));
 
         BPF_Admin_Forms::register_hooks();
+        BPF_Admin_Editor::register_hooks();
     }
 
     public static function register_menu()
@@ -27,7 +29,7 @@ class BPF_Admin
         );
     }
 
-    public static function enqueue_assets()
+    public static function enqueue_assets($hook)
     {
         if (
             !isset($_GET['page']) ||
@@ -42,5 +44,36 @@ class BPF_Admin
             array(),
             BPF_VERSION
         );
+
+        $action = isset($_GET['action'])
+            ? sanitize_key(wp_unslash($_GET['action']))
+            : '';
+
+        if ($action === 'builder') {
+            wp_enqueue_media();
+
+            wp_enqueue_style(
+                'bpf-builder',
+                BPF_PLUGIN_URL . 'admin/css/bpf-builder.css',
+                array('bpf-admin'),
+                BPF_VERSION
+            );
+
+            wp_enqueue_script(
+                'bpf-form-builder',
+                BPF_PLUGIN_URL . 'admin/js/bpf-form-builder.js',
+                array(),
+                BPF_VERSION,
+                true
+            );
+
+            wp_localize_script(
+                'bpf-form-builder',
+                'BPFBuilder',
+                array(
+                    'previewCssUrl' => BPF_PLUGIN_URL . 'admin/css/bpf-preview.css',
+                )
+            );
+        }
     }
 }

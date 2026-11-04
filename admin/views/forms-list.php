@@ -100,6 +100,15 @@ $filters = array(
                         admin_url('admin.php')
                     );
 
+                    $builder_url = add_query_arg(
+                        array(
+                            'page' => 'bakpak-forms',
+                            'action' => 'builder',
+                            'form_id' => $form_id,
+                        ),
+                        admin_url('admin.php')
+                    );
+
                     $duplicate_url = wp_nonce_url(
                         add_query_arg(
                             array(
@@ -170,6 +179,13 @@ $filters = array(
                         </td>
                         
 <td>
+    
+    <a href="<?php echo esc_url($builder_url); ?>">
+    <?php esc_html_e('Build', 'bakpak-forms'); ?>
+    </a>
+
+    <span aria-hidden="true"> | </span>
+
     <a href="<?php echo esc_url($edit_url); ?>">
         <?php esc_html_e('Edit', 'bakpak-forms'); ?>
     </a>

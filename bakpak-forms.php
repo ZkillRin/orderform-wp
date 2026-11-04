@@ -21,6 +21,7 @@ require_once BPF_PLUGIN_DIR . 'includes/class-bpf-database.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-activator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-deactivator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-repository.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-schema.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-forms.php';
 
 register_activation_hook(
@@ -35,6 +36,7 @@ register_deactivation_hook(
 
 if (is_admin()) {
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-forms.php';
+    require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-editor.php';
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin.php';
 
     add_action(
