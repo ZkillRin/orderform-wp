@@ -1,3 +1,4 @@
+
 <?php
 
 if (!defined('ABSPATH')) {
@@ -14,6 +15,10 @@ class BPF_Admin_Forms
         add_action('admin_post_bpf_duplicate_form', array(__CLASS__, 'handle_duplicate'));
         add_action('admin_post_bpf_archive_form', array(__CLASS__, 'handle_archive'));
         add_action('admin_post_bpf_delete_form', array(__CLASS__, 'handle_delete'));
+        add_action('admin_post_bpf_publish_form', array(__CLASS__, 'handle_publish'));
+        add_action('admin_post_bpf_close_form', array(__CLASS__, 'handle_close'));
+        add_action('admin_post_bpf_reopen_form', array(__CLASS__, 'handle_reopen'));
+        add_action('admin_post_bpf_unpublish_form', array(__CLASS__, 'handle_unpublish'));
     }
 
     public static function render_page()
@@ -29,8 +34,8 @@ class BPF_Admin_Forms
             : 'list';
 
         if ($action === 'builder') {
-             BPF_Admin_Editor::render_page();
-             return;
+            BPF_Admin_Editor::render_page();
+            return;
         }
 
         if ($action === 'create') {
@@ -59,7 +64,7 @@ class BPF_Admin_Forms
             ? sanitize_key(wp_unslash($_GET['status']))
             : '';
 
-        $allowed_statuses = array('', 'draft', 'published', 'archived');
+        $allowed_statuses = array('', 'draft', 'published', 'closed', 'archived');
 
         if (!in_array($status_filter, $allowed_statuses, true)) {
             $status_filter = '';
@@ -115,6 +120,58 @@ class BPF_Admin_Forms
         self::redirect(is_wp_error($result) ? 'error' : 'duplicated');
     }
 
+    public static function handle_publish()
+    {
+        self::authorize();
+
+        $form_id = self::get_posted_id('form_id');
+
+        check_admin_referer('bpf_publish_form_' . $form_id);
+
+        $result = BPF_Forms::publish($form_id);
+
+        self::redirect(is_wp_error($result) ? 'error' : 'published');
+    }
+
+    public static function handle_close()
+    {
+        self::authorize();
+
+        $form_id = self::get_posted_id('form_id');
+
+        check_admin_referer('bpf_close_form_' . $form_id);
+
+        $result = BPF_Forms::close($form_id);
+
+        self::redirect(is_wp_error($result) ? 'error' : 'closed');
+    }
+
+    public static function handle_reopen()
+    {
+        self::authorize();
+
+        $form_id = self::get_posted_id('form_id');
+
+        check_admin_referer('bpf_reopen_form_' . $form_id);
+
+        $result = BPF_Forms::reopen($form_id);
+
+        self::redirect(is_wp_error($result) ? 'error' : 'reopened');
+    }
+
+    public static function handle_unpublish()
+    {
+        self::authorize();
+
+        $form_id = self::get_posted_id('form_id');
+
+        check_admin_referer('bpf_unpublish_form_' . $form_id);
+
+        $result = BPF_Forms::unpublish($form_id);
+
+        self::redirect(is_wp_error($result) ? 'error' : 'unpublished');
+    }
+
     public static function handle_archive()
     {
         self::authorize();
@@ -128,35 +185,17 @@ class BPF_Admin_Forms
         self::redirect(is_wp_error($result) ? 'error' : 'archived');
     }
 
-    public static function restore($id)
+    public static function handle_restore()
     {
-        $id = absint($id);
+        self::authorize();
 
-        $form = self::get_by_id($id);
+        $form_id = self::get_posted_id('form_id');
 
-        if (!$form || $form->status !== 'archived') {
-            return new WP_Error(
-                'bpf_form_not_archived',
-                __('Archived form not found.', 'bakpak-forms')
-            );
-        }
+        check_admin_referer('bpf_restore_form_' . $form_id);
 
-        $updated = BPF_Form_Repository::update(
-            $id,
-            array(
-                'status'     => 'draft',
-                'updated_at' => current_time('mysql'),
-            )
-        );
+        $result = BPF_Forms::restore($form_id);
 
-        if ($updated === false) {
-            return new WP_Error(
-                'bpf_restore_error',
-                __('The form could not be restored.', 'bakpak-forms')
-            );
-        }
-
-        return true;
+        self::redirect(is_wp_error($result) ? 'error' : 'restored');
     }
 
     public static function handle_delete()
@@ -171,19 +210,6 @@ class BPF_Admin_Forms
 
         self::redirect(is_wp_error($result) ? 'error' : 'deleted');
     }
-    
-    public static function handle_restore()
-    {
-        self::authorize();
-
-        $form_id = self::get_posted_id('form_id');
-
-        check_admin_referer('bpf_restore_form_' . $form_id);
-
-        $result = BPF_Forms::restore($form_id);
-
-        self::redirect(is_wp_error($result) ? 'error' : 'restored');
-    }
 
     private static function authorize()
     {
@@ -192,7 +218,7 @@ class BPF_Admin_Forms
         }
     }
 
-        private static function get_posted_text($key)
+    private static function get_posted_text($key)
     {
         if (!isset($_POST[$key]) || !is_string($_POST[$key])) {
             return '';
@@ -230,12 +256,16 @@ class BPF_Admin_Forms
 
         $messages = array(
             'restored' => __('Form restored as a draft.', 'bakpak-forms'),
-            'created'    => __('Form created successfully.', 'bakpak-forms'),
-            'updated'    => __('Form updated successfully.', 'bakpak-forms'),
+            'created' => __('Form created successfully.', 'bakpak-forms'),
+            'updated' => __('Form updated successfully.', 'bakpak-forms'),
             'duplicated' => __('Form duplicated successfully.', 'bakpak-forms'),
-            'archived'   => __('Form archived successfully.', 'bakpak-forms'),
-            'deleted'    => __('Form permanently deleted.', 'bakpak-forms'),
-            'error'      => __('The requested operation could not be completed.', 'bakpak-forms'),
+            'published' => __('Form published successfully.', 'bakpak-forms'),
+            'closed' => __('Form closed successfully.', 'bakpak-forms'),
+            'reopened' => __('Form reopened successfully.', 'bakpak-forms'),
+            'unpublished' => __('Form unpublished successfully.', 'bakpak-forms'),
+            'archived' => __('Form archived successfully.', 'bakpak-forms'),
+            'deleted' => __('Form permanently deleted.', 'bakpak-forms'),
+            'error' => __('The requested operation could not be completed. Check that the form has a title and at least one valid question before publishing.', 'bakpak-forms'),
         );
 
         if (!isset($messages[$notice])) {

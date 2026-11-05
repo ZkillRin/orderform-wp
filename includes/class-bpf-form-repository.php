@@ -45,6 +45,18 @@ class BPF_Form_Repository
         );
     }
 
+    public static function get_by_slug($slug)
+   {
+    global $wpdb;
+
+    return $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT * FROM " . self::table() . " WHERE slug = %s LIMIT 1",
+            sanitize_title($slug)
+        )
+    );
+    }
+
     public static function slug_exists($slug, $exclude_id = 0)
     {
         global $wpdb;

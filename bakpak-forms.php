@@ -1,3 +1,4 @@
+
 <?php
 /**
  * Plugin Name: Bakpak Forms
@@ -23,6 +24,7 @@ require_once BPF_PLUGIN_DIR . 'includes/class-bpf-deactivator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-repository.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-schema.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-forms.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-public.php';
 
 register_activation_hook(
     __FILE__,
@@ -32,6 +34,11 @@ register_activation_hook(
 register_deactivation_hook(
     __FILE__,
     array('BPF_Deactivator', 'deactivate')
+);
+
+add_action(
+    'plugins_loaded',
+    array('BPF_Public', 'init')
 );
 
 if (is_admin()) {

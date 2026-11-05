@@ -17,6 +17,33 @@ class BPF_Forms
         return BPF_Form_Repository::get_by_id(absint($id));
     }
 
+    public static function get_by_slug($slug)
+    {
+        return BPF_Form_Repository::get_by_slug($slug);
+    }
+
+    public static function get_published_by_slug($slug)
+    {
+        $form = self::get_by_slug($slug);
+
+        if (!$form || $form->status !== 'published') {
+            return false;
+        }
+
+        return $form;
+    }
+
+    public static function get_public_by_slug($slug)
+{
+    $form = self::get_by_slug($slug);
+
+    if (!$form || !in_array($form->status, array('published', 'closed'), true)) {
+        return false;
+    }
+
+    return $form;
+}
+
     public static function get_schema($id)
     {
         $form = self::get_by_id($id);
@@ -66,54 +93,52 @@ class BPF_Forms
         return true;
     }
 
-    
-public static function save_builder($id, $title, $description, $schema)
-{
-    $id = absint($id);
+    public static function save_builder($id, $title, $description, $schema)
+    {
+        $id = absint($id);
 
-    if (!self::get_by_id($id)) {
-        return new WP_Error(
-            'bpf_form_not_found',
-            __('Form not found.', 'bakpak-forms')
+        if (!self::get_by_id($id)) {
+            return new WP_Error(
+                'bpf_form_not_found',
+                __('Form not found.', 'bakpak-forms')
+            );
+        }
+
+        $title = sanitize_text_field($title);
+        $description = sanitize_textarea_field($description);
+
+        if ($title === '') {
+            return new WP_Error(
+                'bpf_empty_title',
+                __('Form title is required.', 'bakpak-forms')
+            );
+        }
+
+        $json = BPF_Form_Schema::encode($schema);
+
+        if (is_wp_error($json)) {
+            return $json;
+        }
+
+        $updated = BPF_Form_Repository::update(
+            $id,
+            array(
+                'title' => $title,
+                'description' => $description,
+                'form_schema' => $json,
+                'updated_at' => current_time('mysql'),
+            )
         );
+
+        if ($updated === false) {
+            return new WP_Error(
+                'bpf_builder_save_error',
+                __('The form could not be saved.', 'bakpak-forms')
+            );
+        }
+
+        return true;
     }
-
-    $title = sanitize_text_field($title);
-    $description = sanitize_textarea_field($description);
-
-    if ($title === '') {
-        return new WP_Error(
-            'bpf_empty_title',
-            __('Form title is required.', 'bakpak-forms')
-        );
-    }
-
-    $json = BPF_Form_Schema::encode($schema);
-
-    if (is_wp_error($json)) {
-        return $json;
-    }
-
-    $updated = BPF_Form_Repository::update(
-        $id,
-        array(
-            'title' => $title,
-            'description' => $description,
-            'form_schema' => $json,
-            'updated_at' => current_time('mysql'),
-        )
-    );
-
-    if ($updated === false) {
-        return new WP_Error(
-            'bpf_builder_save_error',
-            __('The form could not be saved.', 'bakpak-forms')
-        );
-    }
-
-    return true;
-}
-
 
     public static function create($title, $description = '')
     {
@@ -194,6 +219,207 @@ public static function save_builder($id, $title, $description, $schema)
             return new WP_Error(
                 'bpf_update_error',
                 __('The form could not be updated.', 'bakpak-forms')
+            );
+        }
+
+        return true;
+    }
+
+    public static function publish($id)
+    {
+        $id = absint($id);
+        $form = self::get_by_id($id);
+
+        if (!$form) {
+            return new WP_Error(
+                'bpf_form_not_found',
+                __('Form not found.', 'bakpak-forms')
+            );
+        }
+
+        if ($form->status === 'archived') {
+            return new WP_Error(
+                'bpf_form_archived',
+                __('Archived forms cannot be published.', 'bakpak-forms')
+            );
+        }
+
+        if (trim($form->title) === '') {
+            return new WP_Error(
+                'bpf_empty_title',
+                __('A form title is required before publishing.', 'bakpak-forms')
+            );
+        }
+
+        $schema = self::get_schema($id);
+
+        if (is_wp_error($schema)) {
+            return $schema;
+        }
+
+        $question_count = 0;
+
+        if (is_array($schema) && !empty($schema['sections'])) {
+            foreach ($schema['sections'] as $section) {
+                if (empty($section['questions']) || !is_array($section['questions'])) {
+                    continue;
+                }
+
+                foreach ($section['questions'] as $question) {
+                    $label = isset($question['label'])
+                        ? trim(wp_strip_all_tags($question['label']))
+                        : '';
+
+                    $label_html = isset($question['label_html'])
+                        ? trim(wp_strip_all_tags($question['label_html']))
+                        : '';
+
+                    if ($label === '' && $label_html === '') {
+                        continue;
+                    }
+
+                    $question_count++;
+                }
+            }
+        }
+
+        if ($question_count === 0) {
+            return new WP_Error(
+                'bpf_form_without_questions',
+                __('Add at least one question before publishing.', 'bakpak-forms')
+            );
+        }
+
+        $updated = BPF_Form_Repository::update(
+            $id,
+            array(
+                'status' => 'published',
+                'updated_at' => current_time('mysql'),
+            )
+        );
+
+        if ($updated === false) {
+            return new WP_Error(
+                'bpf_publish_error',
+                __('The form could not be published.', 'bakpak-forms')
+            );
+        }
+
+        return true;
+    }
+
+    public static function close($id)
+{
+    $id = absint($id);
+    $form = self::get_by_id($id);
+
+    if (!$form) {
+        return new WP_Error(
+            'bpf_form_not_found',
+            __('Form not found.', 'bakpak-forms')
+        );
+    }
+
+    if ($form->status !== 'published') {
+        return new WP_Error(
+            'bpf_form_not_published',
+            __('Only published forms can be closed.', 'bakpak-forms')
+        );
+    }
+
+    $updated = BPF_Form_Repository::update(
+        $id,
+        array(
+            'status' => 'closed',
+            'updated_at' => current_time('mysql'),
+        )
+    );
+
+    if ($updated === false) {
+        return new WP_Error(
+            'bpf_close_error',
+            __('The form could not be closed.', 'bakpak-forms')
+        );
+    }
+
+    return true;
+}
+
+public static function reopen($id)
+{
+    $id = absint($id);
+    $form = self::get_by_id($id);
+
+    if (!$form) {
+        return new WP_Error(
+            'bpf_form_not_found',
+            __('Form not found.', 'bakpak-forms')
+        );
+    }
+
+    if ($form->status !== 'closed') {
+        return new WP_Error(
+            'bpf_form_not_closed',
+            __('Only closed forms can be reopened.', 'bakpak-forms')
+        );
+    }
+
+    $updated = BPF_Form_Repository::update(
+        $id,
+        array(
+            'status' => 'published',
+            'updated_at' => current_time('mysql'),
+        )
+    );
+
+    if ($updated === false) {
+        return new WP_Error(
+            'bpf_reopen_error',
+            __('The form could not be reopened.', 'bakpak-forms')
+        );
+    }
+
+    return true;
+}
+
+    public static function unpublish($id)
+    {
+        $id = absint($id);
+        $form = self::get_by_id($id);
+
+        if (!$form) {
+            return new WP_Error(
+                'bpf_form_not_found',
+                __('Form not found.', 'bakpak-forms')
+            );
+        }
+
+        if ($form->status === 'archived') {
+            return new WP_Error(
+                'bpf_form_archived',
+                __('Archived forms cannot be unpublished.', 'bakpak-forms')
+            );
+        }
+
+        if (!in_array($form->status, array('published', 'closed'), true)) {
+            return new WP_Error(
+                'bpf_form_not_published',
+                __('This form is not published.', 'bakpak-forms')
+            );
+        }
+
+        $updated = BPF_Form_Repository::update(
+            $id,
+            array(
+                'status' => 'draft',
+                'updated_at' => current_time('mysql'),
+            )
+        );
+
+        if ($updated === false) {
+            return new WP_Error(
+                'bpf_unpublish_error',
+                __('The form could not be unpublished.', 'bakpak-forms')
             );
         }
 

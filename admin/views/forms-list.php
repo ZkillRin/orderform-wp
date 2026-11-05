@@ -1,3 +1,4 @@
+
 <?php
 
 if (!defined('ABSPATH')) {
@@ -5,9 +6,17 @@ if (!defined('ABSPATH')) {
 }
 
 $filters = array(
-    ''         => __('All forms', 'bakpak-forms'),
-    'draft'    => __('Drafts', 'bakpak-forms'),
+    '' => __('All forms', 'bakpak-forms'),
+    'draft' => __('Drafts', 'bakpak-forms'),
     'published' => __('Published', 'bakpak-forms'),
+    'closed' => __('Closed', 'bakpak-forms'),
+    'archived' => __('Archived', 'bakpak-forms'),
+);
+
+$status_labels = array(
+    'draft' => __('Draft', 'bakpak-forms'),
+    'published' => __('Published', 'bakpak-forms'),
+    'closed' => __('Closed', 'bakpak-forms'),
     'archived' => __('Archived', 'bakpak-forms'),
 );
 ?>
@@ -109,49 +118,11 @@ $filters = array(
                         admin_url('admin.php')
                     );
 
-                    $duplicate_url = wp_nonce_url(
-                        add_query_arg(
-                            array(
-                                'action' => 'bpf_duplicate_form',
-                                'form_id' => $form_id,
-                            ),
-                            admin_url('admin-post.php')
-                        ),
-                        'bpf_duplicate_form_' . $form_id
+                    $public_url = home_url(
+                        '/forms/' . rawurlencode($form->slug) . '/'
                     );
 
-                    $archive_url = wp_nonce_url(
-                        add_query_arg(
-                            array(
-                                'action' => 'bpf_archive_form',
-                                'form_id' => $form_id,
-                            ),
-                            admin_url('admin-post.php')
-                        ),
-                        'bpf_archive_form_' . $form_id
-                    );
-
-                    $restore_url = wp_nonce_url(
-                        add_query_arg(
-                            array(
-                                'action' => 'bpf_restore_form',
-                                'form_id' => $form_id,
-                            ),
-                            admin_url('admin-post.php')
-                        ),
-                        'bpf_restore_form_' . $form_id
-                    );
-
-                    $delete_url = wp_nonce_url(
-                        add_query_arg(
-                            array(
-                                'action' => 'bpf_delete_form',
-                                'form_id' => $form_id,
-                            ),
-                            admin_url('admin-post.php')
-                        ),
-                        'bpf_delete_form_' . $form_id
-                    );
+                    $status = $form->status;
                     ?>
 
                     <tr>
@@ -164,7 +135,13 @@ $filters = array(
                         </td>
 
                         <td>
-                            <?php echo esc_html(ucfirst($form->status)); ?>
+                            <?php
+                            echo esc_html(
+                                isset($status_labels[$status])
+                                    ? $status_labels[$status]
+                                    : ucfirst($status)
+                            );
+                            ?>
                         </td>
 
                         <td>
@@ -177,77 +154,155 @@ $filters = array(
                             );
                             ?>
                         </td>
-                        
-<td>
-    
-    <a href="<?php echo esc_url($builder_url); ?>">
-    <?php esc_html_e('Build', 'bakpak-forms'); ?>
-    </a>
 
-    <span aria-hidden="true"> | </span>
+                        <td>
+                            <a href="<?php echo esc_url($builder_url); ?>">
+                                <?php esc_html_e('Build', 'bakpak-forms'); ?>
+                            </a>
 
-    <a href="<?php echo esc_url($edit_url); ?>">
-        <?php esc_html_e('Edit', 'bakpak-forms'); ?>
-    </a>
+                            <span aria-hidden="true"> | </span>
 
-    <span aria-hidden="true"> | </span>
+                            <a href="<?php echo esc_url($edit_url); ?>">
+                                <?php esc_html_e('Edit', 'bakpak-forms'); ?>
+                            </a>
 
-    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
-        <input type="hidden" name="action" value="bpf_duplicate_form">
-        <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
-        <?php wp_nonce_field('bpf_duplicate_form_' . $form_id); ?>
+                            <?php if ($status === 'published' || $status === 'closed') : ?>
+                                <span aria-hidden="true"> | </span>
 
-        <button type="submit" class="button-link">
-            <?php esc_html_e('Duplicate', 'bakpak-forms'); ?>
-        </button>
-    </form>
+                                <a
+                                    href="<?php echo esc_url($public_url); ?>"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    <?php esc_html_e('View form', 'bakpak-forms'); ?>
+                                </a>
+                            <?php endif; ?>
 
-    <span aria-hidden="true"> | </span>
+                            <span aria-hidden="true"> | </span>
 
-    <?php if ($form->status === 'archived') : ?>
+                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                <input type="hidden" name="action" value="bpf_duplicate_form">
+                                <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                <?php wp_nonce_field('bpf_duplicate_form_' . $form_id); ?>
 
-        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
-            <input type="hidden" name="action" value="bpf_restore_form">
-            <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
-            <?php wp_nonce_field('bpf_restore_form_' . $form_id); ?>
+                                <button type="submit" class="button-link">
+                                    <?php esc_html_e('Duplicate', 'bakpak-forms'); ?>
+                                </button>
+                            </form>
 
-            <button type="submit" class="button-link">
-                <?php esc_html_e('Restore', 'bakpak-forms'); ?>
-            </button>
-        </form>
+                            <?php if ($status === 'draft') : ?>
 
-    <?php else : ?>
+                                <span aria-hidden="true"> | </span>
 
-        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
-            <input type="hidden" name="action" value="bpf_archive_form">
-            <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
-            <?php wp_nonce_field('bpf_archive_form_' . $form_id); ?>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                    <input type="hidden" name="action" value="bpf_publish_form">
+                                    <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                    <?php wp_nonce_field('bpf_publish_form_' . $form_id); ?>
 
-            <button type="submit" class="button-link">
-                <?php esc_html_e('Archive', 'bakpak-forms'); ?>
-            </button>
-        </form>
+                                    <button type="submit" class="button-link">
+                                        <?php esc_html_e('Publish', 'bakpak-forms'); ?>
+                                    </button>
+                                </form>
 
-    <?php endif; ?>
+                            <?php elseif ($status === 'published') : ?>
 
-    <span aria-hidden="true"> | </span>
+                                <span aria-hidden="true"> | </span>
 
-    <form
-        method="post"
-        action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
-        class="bpf-inline-action"
-        onsubmit="return confirm('<?php echo esc_attr(__('Permanently delete this form and all its submissions?', 'bakpak-forms')); ?>');"
-    >
-        <input type="hidden" name="action" value="bpf_delete_form">
-        <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
-        <?php wp_nonce_field('bpf_delete_form_' . $form_id); ?>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                    <input type="hidden" name="action" value="bpf_close_form">
+                                    <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                    <?php wp_nonce_field('bpf_close_form_' . $form_id); ?>
 
-        <button type="submit" class="button-link submitdelete">
-            <?php esc_html_e('Delete', 'bakpak-forms'); ?>
-        </button>
-    </form>
-</td>
+                                    <button type="submit" class="button-link">
+                                        <?php esc_html_e('Close form', 'bakpak-forms'); ?>
+                                    </button>
+                                </form>
 
+                                <span aria-hidden="true"> | </span>
+
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                    <input type="hidden" name="action" value="bpf_unpublish_form">
+                                    <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                    <?php wp_nonce_field('bpf_unpublish_form_' . $form_id); ?>
+
+                                    <button type="submit" class="button-link">
+                                        <?php esc_html_e('Unpublish', 'bakpak-forms'); ?>
+                                    </button>
+                                </form>
+
+                            <?php elseif ($status === 'closed') : ?>
+
+                                <span aria-hidden="true"> | </span>
+
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                    <input type="hidden" name="action" value="bpf_reopen_form">
+                                    <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                    <?php wp_nonce_field('bpf_reopen_form_' . $form_id); ?>
+
+                                    <button type="submit" class="button-link">
+                                        <?php esc_html_e('Reopen', 'bakpak-forms'); ?>
+                                    </button>
+                                </form>
+
+                                <span aria-hidden="true"> | </span>
+
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                    <input type="hidden" name="action" value="bpf_unpublish_form">
+                                    <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                    <?php wp_nonce_field('bpf_unpublish_form_' . $form_id); ?>
+
+                                    <button type="submit" class="button-link">
+                                        <?php esc_html_e('Unpublish', 'bakpak-forms'); ?>
+                                    </button>
+                                </form>
+
+                            <?php endif; ?>
+
+                            <span aria-hidden="true"> | </span>
+
+                            <?php if ($status === 'archived') : ?>
+
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                    <input type="hidden" name="action" value="bpf_restore_form">
+                                    <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                    <?php wp_nonce_field('bpf_restore_form_' . $form_id); ?>
+
+                                    <button type="submit" class="button-link">
+                                        <?php esc_html_e('Restore', 'bakpak-forms'); ?>
+                                    </button>
+                                </form>
+
+                            <?php else : ?>
+
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="bpf-inline-action">
+                                    <input type="hidden" name="action" value="bpf_archive_form">
+                                    <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                    <?php wp_nonce_field('bpf_archive_form_' . $form_id); ?>
+
+                                    <button type="submit" class="button-link">
+                                        <?php esc_html_e('Archive', 'bakpak-forms'); ?>
+                                    </button>
+                                </form>
+
+                            <?php endif; ?>
+
+                            <span aria-hidden="true"> | </span>
+
+                            <form
+                                method="post"
+                                action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                                class="bpf-inline-action"
+                                onsubmit="return confirm('<?php echo esc_attr(__('Permanently delete this form and all its submissions?', 'bakpak-forms')); ?>');"
+                            >
+                                <input type="hidden" name="action" value="bpf_delete_form">
+                                <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+                                <?php wp_nonce_field('bpf_delete_form_' . $form_id); ?>
+
+                                <button type="submit" class="button-link submitdelete">
+                                    <?php esc_html_e('Delete', 'bakpak-forms'); ?>
+                                </button>
+                            </form>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
