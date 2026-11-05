@@ -33,3 +33,12 @@
 .bpf-public-form {
     margin: 0;
 }
+
+.bpf-public-feedback[hidden] {
+    display: none;
+}
+
+.bpf-preview-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

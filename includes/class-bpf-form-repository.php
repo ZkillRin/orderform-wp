@@ -13,6 +13,13 @@ class BPF_Form_Repository
         return $wpdb->prefix . 'bpf_forms';
     }
 
+    private static function submissions_table()
+    {
+        global $wpdb;
+
+        return $wpdb->prefix . 'bpf_submissions';
+    }
+
     public static function get_all($status = '')
     {
         global $wpdb;
@@ -46,15 +53,15 @@ class BPF_Form_Repository
     }
 
     public static function get_by_slug($slug)
-   {
-    global $wpdb;
+    {
+        global $wpdb;
 
-    return $wpdb->get_row(
-        $wpdb->prepare(
-            "SELECT * FROM " . self::table() . " WHERE slug = %s LIMIT 1",
-            sanitize_title($slug)
-        )
-    );
+        return $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM " . self::table() . " WHERE slug = %s LIMIT 1",
+                sanitize_title($slug)
+            )
+        );
     }
 
     public static function slug_exists($slug, $exclude_id = 0)
@@ -105,12 +112,30 @@ class BPF_Form_Repository
         );
     }
 
+    public static function insert_submission($form_id, $response_data)
+    {
+        global $wpdb;
+
+        $inserted = $wpdb->insert(
+            self::submissions_table(),
+            array(
+                'form_id' => absint($form_id),
+                'response_data' => $response_data,
+                'status' => 'received',
+                'submitted_at' => current_time('mysql'),
+            ),
+            array('%d', '%s', '%s', '%s')
+        );
+
+        return $inserted === false ? false : (int) $wpdb->insert_id;
+    }
+
     public static function delete_submissions($form_id)
     {
         global $wpdb;
 
         return $wpdb->delete(
-            $wpdb->prefix . 'bpf_submissions',
+            self::submissions_table(),
             array('form_id' => absint($form_id)),
             array('%d')
         );

@@ -1,4 +1,3 @@
-
 <?php
 
 if (!defined('ABSPATH')) {
@@ -17,6 +16,12 @@ class BPF_Public
     public static function register_rewrite_rules()
     {
         add_rewrite_rule(
+            '^forms/([^/]+)/thanks/?$',
+            'index.php?bpf_form=$matches[1]&bpf_thanks=1',
+            'top'
+        );
+
+        add_rewrite_rule(
             '^forms/([^/]+)/?$',
             'index.php?bpf_form=$matches[1]',
             'top'
@@ -26,6 +31,7 @@ class BPF_Public
     public static function register_query_vars($vars)
     {
         $vars[] = 'bpf_form';
+        $vars[] = 'bpf_thanks';
 
         return $vars;
     }
@@ -53,6 +59,11 @@ class BPF_Public
         self::enqueue_assets();
 
         nocache_headers();
+
+        if (get_query_var('bpf_thanks')) {
+            require BPF_PLUGIN_DIR . 'public/views/thanks.php';
+            exit;
+        }
 
         require BPF_PLUGIN_DIR . 'public/views/form.php';
         exit;
@@ -83,6 +94,14 @@ class BPF_Public
             BPF_PLUGIN_URL . 'public/css/bpf-public.css',
             array('bpf-preview'),
             BPF_VERSION
+        );
+
+        wp_enqueue_script(
+            'bpf-public',
+            BPF_PLUGIN_URL . 'public/js/bpf-public.js',
+            array(),
+            BPF_VERSION,
+            true
         );
     }
 }

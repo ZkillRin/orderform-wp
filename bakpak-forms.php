@@ -1,4 +1,3 @@
-
 <?php
 /**
  * Plugin Name: Bakpak Forms
@@ -25,6 +24,7 @@ require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-repository.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-schema.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-forms.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-public.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-public-submission.php';
 
 register_activation_hook(
     __FILE__,
@@ -39,6 +39,11 @@ register_deactivation_hook(
 add_action(
     'plugins_loaded',
     array('BPF_Public', 'init')
+);
+
+add_action(
+    'plugins_loaded',
+    array('BPF_Public_Submission', 'init')
 );
 
 if (is_admin()) {
