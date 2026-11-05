@@ -20,6 +20,13 @@ class BPF_Form_Repository
         return $wpdb->prefix . 'bpf_submissions';
     }
 
+    private static function files_table()
+    {
+        global $wpdb;
+
+        return $wpdb->prefix . 'bpf_submission_files';
+    }
+
     public static function get_all($status = '')
     {
         global $wpdb;
@@ -130,20 +137,98 @@ class BPF_Form_Repository
         return $inserted === false ? false : (int) $wpdb->insert_id;
     }
 
-    public static function delete_submissions($form_id)
+    public static function insert_submission_file($data)
+    {
+        global $wpdb;
+
+        $inserted = $wpdb->insert(
+            self::files_table(),
+            array(
+                'submission_id' => absint($data['submission_id']),
+                'form_id' => absint($data['form_id']),
+                'question_id' => sanitize_key($data['question_id']),
+                'stored_name' => sanitize_file_name($data['stored_name']),
+                'original_name' => sanitize_file_name($data['original_name']),
+                'mime_type' => sanitize_text_field($data['mime_type']),
+                'file_size' => absint($data['file_size']),
+                'created_at' => current_time('mysql'),
+            ),
+            array('%d', '%d', '%s', '%s', '%s', '%s', '%d', '%s')
+        );
+
+        return $inserted === false ? false : (int) $wpdb->insert_id;
+    }
+
+    public static function get_submission_files($submission_id)
+    {
+        global $wpdb;
+
+        return $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM " . self::files_table() . " WHERE submission_id = %d ORDER BY id ASC",
+                absint($submission_id)
+            )
+        );
+    }
+
+    public static function get_submission_file($file_id)
+    {
+        global $wpdb;
+
+        return $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM " . self::files_table() . " WHERE id = %d LIMIT 1",
+                absint($file_id)
+            )
+        );
+    }
+
+    public static function delete_submission_files($submission_id)
     {
         global $wpdb;
 
         return $wpdb->delete(
-            self::submissions_table(),
-            array('form_id' => absint($form_id)),
+            self::files_table(),
+            array('submission_id' => absint($submission_id)),
             array('%d')
         );
     }
 
+    
+public static function delete_submissions($form_id)
+{
+    global $wpdb;
+
+    $submission_ids = $wpdb->get_col(
+        $wpdb->prepare(
+            "SELECT id FROM " . self::submissions_table() . " WHERE form_id = %d",
+            absint($form_id)
+        )
+    );
+
+    foreach ($submission_ids as $submission_id) {
+        $files = self::get_submission_files($submission_id);
+
+        foreach ($files as $file) {
+            BPF_File_Storage::delete($file->stored_name);
+        }
+
+        self::delete_submission_files($submission_id);
+    }
+
+    return $wpdb->delete(
+        self::submissions_table(),
+        array('form_id' => absint($form_id)),
+        array('%d')
+    );
+}
+
+
     public static function delete($id)
     {
         global $wpdb;
+
+        self::delete_submissions($id);
 
         return $wpdb->delete(
             self::table(),

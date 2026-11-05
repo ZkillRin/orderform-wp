@@ -1,4 +1,3 @@
-
 <?php
 
 if (!defined('ABSPATH')) {
@@ -11,6 +10,7 @@ class BPF_Admin
     {
         add_action('admin_menu', array(__CLASS__, 'register_menu'));
         add_action('admin_enqueue_scripts', array(__CLASS__, 'enqueue_assets'));
+        add_action('admin_post_bpf_access_file', array('BPF_File_Storage', 'serve_file'));
 
         BPF_Admin_Forms::register_hooks();
         BPF_Admin_Editor::register_hooks();
