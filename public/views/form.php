@@ -81,6 +81,7 @@ $question_number = 0;
 
                 <form
                     class="bpf-public-form"
+                    enctype="multipart/form-data"
                     action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
                     method="post"
                     data-error-message="<?php echo esc_attr__('Your response could not be submitted. Please try again.', 'bakpak-forms'); ?>"
@@ -269,36 +270,40 @@ $question_number = 0;
                                             <?php endforeach; ?>
                                         </select>
 
-                                    <?php elseif ($type === 'file_upload') : ?>
+                                    
+<?php elseif ($type === 'file_upload') : ?>
 
-                                        <?php
-                                        $allowed_extensions = isset($settings['allowed_extensions'])
-                                            && is_array($settings['allowed_extensions'])
-                                            ? $settings['allowed_extensions']
-                                            : array('jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx');
+    <?php
+    $allowed_extensions = isset($settings['allowed_extensions'])
+        && is_array($settings['allowed_extensions'])
+        ? $settings['allowed_extensions']
+        : array('jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx');
 
-                                        $accept = implode(
-                                            ',',
-                                            array_map(
-                                                function ($extension) {
-                                                    return '.' . sanitize_key($extension);
-                                                },
-                                                $allowed_extensions
-                                            )
-                                        );
-                                        ?>
+    $accept = implode(
+        ',',
+        array_map(
+            function ($extension) {
+                return '.' . sanitize_key($extension);
+            },
+            $allowed_extensions
+        )
+    );
+    ?>
 
-                                        <input
-                                            type="file"
-                                            id="<?php echo esc_attr($question_id); ?>"
-                                            accept="<?php echo esc_attr($accept); ?>"
-                                        >
+    <input
+        type="file"
+        id="<?php echo esc_attr($question_id); ?>"
+        name="bpf_files[<?php echo esc_attr($question_id); ?>]"
+        accept="<?php echo esc_attr($accept); ?>"
+        <?php echo $required ? 'required' : ''; ?>
+    >
 
-                                        <p class="bpf-preview-help">
-                                            <?php esc_html_e('File upload will be available soon.', 'bakpak-forms'); ?>
-                                        </p>
+    <p class="bpf-preview-help">
+        <?php esc_html_e('Maximum file size: 10 MB. Allowed formats: JPG, PNG, WEBP, PDF, DOC and DOCX.', 'bakpak-forms'); ?>
+    </p>
 
-                                    <?php endif; ?>
+<?php endif; ?>
+
 
                                 </div>
                             </article>

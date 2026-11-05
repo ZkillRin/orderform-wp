@@ -15,7 +15,6 @@ class BPF_Public_Submission
     public static function handle()
     {
         $is_ajax = !empty($_POST['bpf_ajax']);
-
         $form_id = isset($_POST['form_id']) ? absint($_POST['form_id']) : 0;
 
         $nonce = isset($_POST['bpf_submission_nonce'])
@@ -36,7 +35,6 @@ class BPF_Public_Submission
             self::fail(__('This form is unavailable.', 'bakpak-forms'), $is_ajax, 404);
         }
 
-        // Honeypot: un bot lo llena; fingimos éxito sin guardar.
         if (!empty($_POST['bpf_website'])) {
             self::succeed($form, $is_ajax);
         }
@@ -67,8 +65,13 @@ class BPF_Public_Submission
             self::fail($responses->get_error_message(), $is_ajax, 422);
         }
 
+        $file_fingerprint = self::file_fingerprint($schema);
+
         $fingerprint = 'bpf_dup_' . md5(
-            $form_id . '|' . wp_json_encode($responses) . '|' . self::client_ip()
+            $form_id . '|' .
+            wp_json_encode($responses) . '|' .
+            wp_json_encode($file_fingerprint) . '|' .
+            self::client_ip()
         );
 
         if (get_transient($fingerprint)) {
@@ -88,11 +91,63 @@ class BPF_Public_Submission
             );
         }
 
+        $stored_files = array();
+
+        foreach (self::file_questions($schema) as $question) {
+            $qid = sanitize_html_class($question['id']);
+            $file = self::get_uploaded_file($qid);
+
+            if (!$file || $file['error'] === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+
+            $settings = isset($question['settings']) && is_array($question['settings'])
+                ? $question['settings']
+                : array();
+
+            $stored = BPF_File_Storage::upload(
+                $file,
+                $form_id,
+                $qid,
+                $settings
+            );
+
+            if (is_wp_error($stored)) {
+                self::cleanup_submission($saved, $stored_files);
+
+                self::fail(
+                    $stored->get_error_message(),
+                    $is_ajax,
+                    422
+                );
+            }
+
+            $stored_files[] = $stored;
+
+            $file_id = BPF_Form_Repository::insert_submission_file(
+                array_merge(
+                    $stored,
+                    array(
+                        'submission_id' => $saved,
+                    )
+                )
+            );
+
+            if (!$file_id) {
+                self::cleanup_submission($saved, $stored_files);
+
+                self::fail(
+                    __('The uploaded file could not be saved.', 'bakpak-forms'),
+                    $is_ajax,
+                    500
+                );
+            }
+        }
+
         set_transient($fingerprint, 1, 30);
 
         self::succeed($form, $is_ajax);
     }
-
 
     private static function validate_responses($schema, $submitted)
     {
@@ -112,15 +167,18 @@ class BPF_Public_Submission
                     continue;
                 }
 
-                $qid      = sanitize_html_class($question['id']);
-                $type     = isset($question['type']) ? $question['type'] : 'short_text';
+                $qid = sanitize_html_class($question['id']);
+                $type = isset($question['type']) ? $question['type'] : 'short_text';
                 $required = !empty($question['required']);
                 $settings = isset($question['settings']) && is_array($question['settings'])
                     ? $question['settings']
                     : array();
 
-                $label = isset($question['label']) ? wp_strip_all_tags($question['label']) : '';
-                $raw   = isset($submitted[$qid]) ? $submitted[$qid] : null;
+                $label = isset($question['label'])
+                    ? wp_strip_all_tags($question['label'])
+                    : '';
+
+                $raw = isset($submitted[$qid]) ? $submitted[$qid] : null;
 
                 $missing = new WP_Error(
                     'bpf_required',
@@ -147,7 +205,9 @@ class BPF_Public_Submission
                                 : sanitize_text_field($raw))
                             : '';
 
-                        $max = isset($settings['max_length']) ? absint($settings['max_length']) : 0;
+                        $max = isset($settings['max_length'])
+                            ? absint($settings['max_length'])
+                            : 0;
 
                         if ($max && mb_strlen($value) > $max) {
                             return new WP_Error(
@@ -170,7 +230,7 @@ class BPF_Public_Submission
                     case 'multiple_choice':
                     case 'dropdown':
                         $valid_ids = self::option_ids($settings, $qid);
-                        $value     = is_string($raw) ? sanitize_text_field($raw) : '';
+                        $value = is_string($raw) ? sanitize_text_field($raw) : '';
 
                         if ($value !== '' && !in_array($value, $valid_ids, true)) {
                             return $invalid;
@@ -185,11 +245,13 @@ class BPF_Public_Submission
 
                     case 'checkboxes':
                         $valid_ids = self::option_ids($settings, $qid);
-                        $values    = array();
+                        $values = array();
 
                         if (is_array($raw)) {
                             foreach ($raw as $item) {
-                                $item = is_string($item) ? sanitize_text_field($item) : '';
+                                $item = is_string($item)
+                                    ? sanitize_text_field($item)
+                                    : '';
 
                                 if ($item === '' || !in_array($item, $valid_ids, true)) {
                                     return $invalid;
@@ -209,12 +271,109 @@ class BPF_Public_Submission
                         break;
 
                     case 'file_upload':
+                        $file = self::get_uploaded_file($qid);
+
+                        if ($required && (!$file || $file['error'] === UPLOAD_ERR_NO_FILE)) {
+                            return $missing;
+                        }
+
+                        if ($file && $file['error'] !== UPLOAD_ERR_NO_FILE && $file['error'] !== UPLOAD_ERR_OK) {
+                            return new WP_Error(
+                                'bpf_upload_error',
+                                __('The file could not be uploaded. Please try again.', 'bakpak-forms')
+                            );
+                        }
+
+                        $clean[$qid] = !empty($file) && $file['error'] === UPLOAD_ERR_OK;
                         break;
                 }
             }
         }
 
         return $clean;
+    }
+
+    private static function get_uploaded_file($question_id)
+    {
+        if (
+            !isset($_FILES['bpf_files']) ||
+            !is_array($_FILES['bpf_files']) ||
+            !isset($_FILES['bpf_files']['name'][$question_id])
+        ) {
+            return null;
+        }
+
+        $files = $_FILES['bpf_files'];
+
+        return array(
+            'name' => $files['name'][$question_id],
+            'type' => isset($files['type'][$question_id]) ? $files['type'][$question_id] : '',
+            'tmp_name' => isset($files['tmp_name'][$question_id]) ? $files['tmp_name'][$question_id] : '',
+            'error' => isset($files['error'][$question_id]) ? (int) $files['error'][$question_id] : UPLOAD_ERR_NO_FILE,
+            'size' => isset($files['size'][$question_id]) ? (int) $files['size'][$question_id] : 0,
+        );
+    }
+
+    private static function file_questions($schema)
+    {
+        $file_questions = array();
+
+        $sections = isset($schema['sections']) && is_array($schema['sections'])
+            ? $schema['sections']
+            : array();
+
+        foreach ($sections as $section) {
+            $questions = isset($section['questions']) && is_array($section['questions'])
+                ? $section['questions']
+                : array();
+
+            foreach ($questions as $question) {
+                if (
+                    isset($question['type'], $question['id']) &&
+                    $question['type'] === 'file_upload'
+                ) {
+                    $file_questions[] = $question;
+                }
+            }
+        }
+
+        return $file_questions;
+    }
+
+    private static function file_fingerprint($schema)
+    {
+        $fingerprint = array();
+
+        foreach (self::file_questions($schema) as $question) {
+            $qid = sanitize_html_class($question['id']);
+            $file = self::get_uploaded_file($qid);
+
+            if ($file && $file['error'] === UPLOAD_ERR_OK) {
+                $fingerprint[$qid] = array(
+                    'name' => sanitize_file_name($file['name']),
+                    'size' => absint($file['size']),
+                );
+            }
+        }
+
+        return $fingerprint;
+    }
+
+    private static function cleanup_submission($submission_id, $stored_files)
+    {
+        global $wpdb;
+
+        foreach ($stored_files as $file) {
+            BPF_File_Storage::delete($file['stored_name']);
+        }
+
+        BPF_Form_Repository::delete_submission_files($submission_id);
+
+        $wpdb->delete(
+            $wpdb->prefix . 'bpf_submissions',
+            array('id' => absint($submission_id)),
+            array('%d')
+        );
     }
 
     private static function option_ids($settings, $qid)

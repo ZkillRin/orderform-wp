@@ -6,8 +6,7 @@ if (!defined('ABSPATH')) {
 
 class BPF_Database
 {
-  
-    const SCHEMA_VERSION = '1.0.0';
+    const SCHEMA_VERSION = '1.1.0';
 
     public static function install()
     {
@@ -19,6 +18,7 @@ class BPF_Database
 
         $forms_table = $wpdb->prefix . 'bpf_forms';
         $submissions_table = $wpdb->prefix . 'bpf_submissions';
+        $files_table = $wpdb->prefix . 'bpf_submission_files';
 
         $sql_forms = "CREATE TABLE {$forms_table} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -46,9 +46,35 @@ class BPF_Database
             KEY submitted_at (submitted_at)
         ) {$charset_collate};";
 
+        $sql_files = "CREATE TABLE {$files_table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            submission_id bigint(20) unsigned NOT NULL,
+            form_id bigint(20) unsigned NOT NULL,
+            question_id varchar(64) NOT NULL,
+            stored_name varchar(255) NOT NULL,
+            original_name varchar(255) NOT NULL,
+            mime_type varchar(100) NOT NULL,
+            file_size bigint(20) unsigned NOT NULL,
+            created_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            KEY submission_id (submission_id),
+            KEY form_id (form_id),
+            KEY question_id (question_id)
+        ) {$charset_collate};";
+
         dbDelta($sql_forms);
         dbDelta($sql_submissions);
+        dbDelta($sql_files);
 
         update_option('bpf_db_version', self::SCHEMA_VERSION);
+    }
+
+    public static function maybe_upgrade()
+    {
+        $installed_version = get_option('bpf_db_version', '');
+
+        if (version_compare($installed_version, self::SCHEMA_VERSION, '<')) {
+            self::install();
+        }
     }
 }
