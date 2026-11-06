@@ -137,6 +137,65 @@ class BPF_Form_Repository
         return $inserted === false ? false : (int) $wpdb->insert_id;
     }
 
+    public static function get_submissions($form_id)
+{
+    global $wpdb;
+
+    return $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT * FROM " . self::submissions_table() . "
+            WHERE form_id = %d
+            ORDER BY submitted_at DESC",
+            absint($form_id)
+        )
+    );
+}
+
+public static function get_submission_counts($form_ids)
+{
+    global $wpdb;
+
+    if (empty($form_ids)) {
+        return array();
+    }
+
+    $form_ids = array_map('absint', $form_ids);
+    $placeholders = implode(',', array_fill(0, count($form_ids), '%d'));
+
+    $results = $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT form_id, COUNT(*) AS total
+            FROM " . self::submissions_table() . "
+            WHERE form_id IN ($placeholders)
+            GROUP BY form_id",
+            $form_ids
+        )
+    );
+
+    $counts = array();
+
+    foreach ($results as $result) {
+        $counts[absint($result->form_id)] = absint($result->total);
+    }
+
+    return $counts;
+}
+
+public static function get_submission($submission_id, $form_id)
+{
+    global $wpdb;
+
+    return $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT * FROM " . self::submissions_table() . "
+            WHERE id = %d AND form_id = %d
+            LIMIT 1",
+            absint($submission_id),
+            absint($form_id)
+        )
+    );
+}
+
     public static function insert_submission_file($data)
     {
         global $wpdb;

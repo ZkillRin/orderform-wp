@@ -1,4 +1,3 @@
-
 <?php
 
 if (!defined('ABSPATH')) {
@@ -19,6 +18,7 @@ class BPF_Admin_Forms
         add_action('admin_post_bpf_close_form', array(__CLASS__, 'handle_close'));
         add_action('admin_post_bpf_reopen_form', array(__CLASS__, 'handle_reopen'));
         add_action('admin_post_bpf_unpublish_form', array(__CLASS__, 'handle_unpublish'));
+        add_action('admin_post_bpf_export_submissions', array(__CLASS__, 'handle_export_submissions'));
     }
 
     public static function render_page()
@@ -60,6 +60,51 @@ class BPF_Admin_Forms
             return;
         }
 
+        if ($action === 'submissions') {
+            $form_id = isset($_GET['form_id'])
+                ? absint($_GET['form_id'])
+                : 0;
+
+            $form = BPF_Forms::get_by_id($form_id);
+
+            if (!$form) {
+                wp_die(esc_html__('Form not found.', 'bakpak-forms'));
+            }
+
+            require BPF_PLUGIN_DIR . 'admin/views/submissions.php';
+            return;
+        }
+
+        if ($action === 'view_submission') {
+            $form_id = isset($_GET['form_id'])
+                ? absint($_GET['form_id'])
+                : 0;
+
+            $submission_id = isset($_GET['submission_id'])
+                ? absint($_GET['submission_id'])
+                : 0;
+
+            $form = BPF_Forms::get_by_id($form_id);
+
+            if (!$form) {
+                wp_die(esc_html__('Form not found.', 'bakpak-forms'));
+            }
+
+            $submission = BPF_Form_Repository::get_submission(
+                $submission_id,
+                $form_id
+            );
+
+            if (!$submission) {
+                wp_die(esc_html__('Submission not found.', 'bakpak-forms'));
+            }
+
+            $files = BPF_Form_Repository::get_submission_files($submission_id);
+
+            require BPF_PLUGIN_DIR . 'admin/views/submission-detail.php';
+            return;
+        }
+
         $status_filter = isset($_GET['status'])
             ? sanitize_key(wp_unslash($_GET['status']))
             : '';
@@ -72,7 +117,146 @@ class BPF_Admin_Forms
 
         $forms = BPF_Forms::get_all($status_filter);
 
+        $form_ids = array_map(function ($form) {
+            return absint($form->id);
+        }, $forms);
+
+        $submission_counts = BPF_Form_Repository::get_submission_counts($form_ids);
+
         require BPF_PLUGIN_DIR . 'admin/views/forms-list.php';
+    }
+
+    public static function format_answer($question, $answer)
+    {
+        if (in_array($question['type'], array('multiple_choice', 'dropdown', 'checkboxes'), true)) {
+            $options = isset($question['settings']['options']) ? $question['settings']['options'] : array();
+            $selected = is_array($answer) ? $answer : array($answer);
+            $labels = array();
+
+            foreach ($options as $index => $option) {
+                $option_id = isset($option['id']) ? $option['id'] : $question['id'] . '-option-' . $index;
+
+                if (in_array($option_id, $selected, true)) {
+                    $labels[] = $option['label'];
+                }
+            }
+
+            return implode(', ', $labels);
+        }
+
+        if (is_scalar($answer)) {
+            return (string) $answer;
+        }
+
+        return '';
+    }
+
+    public static function handle_export_submissions()
+    {
+        self::authorize();
+
+        $form_id = isset($_GET['form_id']) ? absint($_GET['form_id']) : 0;
+
+        check_admin_referer('bpf_export_submissions_' . $form_id);
+
+        $form = BPF_Forms::get_by_id($form_id);
+
+        if (!$form) {
+            wp_die(
+                esc_html__('Form not found.', 'bakpak-forms'),
+                '',
+                array('response' => 404)
+            );
+        }
+
+        $schema = BPF_Form_Schema::validate($form->form_schema);
+
+        if (is_wp_error($schema)) {
+            $schema = array('sections' => array());
+        }
+
+        $questions = array();
+
+        foreach ($schema['sections'] as $section) {
+            foreach ($section['questions'] as $question) {
+                $questions[] = $question;
+            }
+        }
+
+        $header = array('#', __('Date', 'bakpak-forms'), __('Status', 'bakpak-forms'));
+
+        foreach ($questions as $question) {
+            $header[] = $question['label'];
+        }
+
+        $rows = array();
+        $submissions = array_reverse(BPF_Form_Repository::get_submissions($form_id));
+
+        foreach ($submissions as $submission) {
+            $data = json_decode($submission->response_data, true);
+
+            if (!is_array($data)) {
+                $data = array();
+            }
+
+            $files_by_question = array();
+
+            foreach (BPF_Form_Repository::get_submission_files($submission->id) as $file) {
+                $files_by_question[$file->question_id][] = $file->original_name;
+            }
+
+            $row = array(
+                absint($submission->id),
+                mysql2date('Y-m-d H:i:s', $submission->submitted_at),
+                $submission->status,
+            );
+
+            foreach ($questions as $question) {
+                if ($question['type'] === 'file_upload') {
+                    $names = isset($files_by_question[$question['id']])
+                        ? $files_by_question[$question['id']]
+                        : array();
+
+                    $row[] = implode(', ', $names);
+                    continue;
+                }
+
+                $answer = isset($data[$question['id']]) ? $data[$question['id']] : null;
+                $row[] = self::format_answer($question, $answer);
+            }
+
+            $rows[] = $row;
+        }
+
+        $filename = sanitize_title($form->title);
+
+        if ($filename === '') {
+            $filename = 'form-' . $form_id;
+        }
+
+        $filename .= '-responses-' . gmdate('Y-m-d') . '.csv';
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        nocache_headers();
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+
+        $output = fopen('php://output', 'w');
+
+        fwrite($output, "\xEF\xBB\xBF");
+
+        fputcsv($output, array_map(array(__CLASS__, 'csv_safe'), $header), ',', '"', '');
+
+        foreach ($rows as $row) {
+            fputcsv($output, array_map(array(__CLASS__, 'csv_safe'), $row), ',', '"', '');
+        }
+
+        fclose($output);
+        exit;
     }
 
     public static function handle_create()
@@ -209,6 +393,17 @@ class BPF_Admin_Forms
         $result = BPF_Forms::delete($form_id);
 
         self::redirect(is_wp_error($result) ? 'error' : 'deleted');
+    }
+
+    private static function csv_safe($value)
+    {
+        $value = (string) $value;
+
+        if ($value !== '' && strpbrk($value[0], "=+-@\t\r") !== false) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     private static function authorize()

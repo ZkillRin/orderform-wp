@@ -169,77 +169,108 @@ class BPF_File_Storage
 
         return unlink($path);
     }
-    
-public static function serve_file()
-{
-    if (!current_user_can('manage_options')) {
-        wp_die(
-            esc_html__('You are not allowed to access this file.', 'bakpak-forms'),
-            '',
-            array('response' => 403)
+
+    public static function serve_file()
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You are not allowed to access this file.', 'bakpak-forms'),
+                '',
+                array('response' => 403)
+            );
+        }
+
+        $file_id = isset($_GET['file_id']) ? absint($_GET['file_id']) : 0;
+
+        if (!$file_id) {
+            wp_die(
+                esc_html__('Invalid file.', 'bakpak-forms'),
+                '',
+                array('response' => 400)
+            );
+        }
+
+        check_admin_referer('bpf_access_file_' . $file_id);
+
+        $file = BPF_Form_Repository::get_submission_file($file_id);
+
+        if (!$file) {
+            wp_die(
+                esc_html__('File not found.', 'bakpak-forms'),
+                '',
+                array('response' => 404)
+            );
+        }
+
+        $path = self::get_file_path($file->stored_name);
+
+        if (!$path) {
+            wp_die(
+                esc_html__('File not found.', 'bakpak-forms'),
+                '',
+                array('response' => 404)
+            );
+        }
+
+        $allowed_mimes = self::allowed_mimes();
+        $extension = strtolower(pathinfo($file->stored_name, PATHINFO_EXTENSION));
+
+        if (
+            !isset($allowed_mimes[$extension]) ||
+            $file->mime_type !== $allowed_mimes[$extension]
+        ) {
+            wp_die(
+                esc_html__('Invalid file type.', 'bakpak-forms'),
+                '',
+                array('response' => 403)
+            );
+        }
+
+        if (headers_sent($sent_file, $sent_line)) {
+            wp_die(
+                esc_html(sprintf('Headers already sent in %s on line %d.', $sent_file, $sent_line)),
+                '',
+                array('response' => 500)
+            );
+        }
+
+        @ini_set('display_errors', '0');
+        @ini_set('zlib.output_compression', 'Off');
+
+        if (function_exists('apache_setenv')) {
+            @apache_setenv('no-gzip', '1');
+        }
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $size = filesize($path);
+        $inline = in_array($extension, array('jpg', 'jpeg', 'png', 'webp', 'pdf'), true);
+        $download_name = str_replace(array('"', "\r", "\n"), '', basename($file->original_name));
+
+        nocache_headers();
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Type: ' . $allowed_mimes[$extension]);
+        header('Content-Length: ' . $size);
+        header(
+            'Content-Disposition: ' .
+            ($inline ? 'inline' : 'attachment') .
+            '; filename="' . $download_name . '"'
         );
+
+        $handle = fopen($path, 'rb');
+
+        if ($handle === false) {
+            exit;
+        }
+
+        while (!feof($handle)) {
+            echo fread($handle, 8192);
+            flush();
+        }
+
+        fclose($handle);
+        exit;
     }
-
-    $file_id = isset($_GET['file_id']) ? absint($_GET['file_id']) : 0;
-
-    if (!$file_id) {
-        wp_die(
-            esc_html__('Invalid file.', 'bakpak-forms'),
-            '',
-            array('response' => 400)
-        );
-    }
-
-    check_admin_referer('bpf_access_file_' . $file_id);
-
-    $file = BPF_Form_Repository::get_submission_file($file_id);
-
-    if (!$file) {
-        wp_die(
-            esc_html__('File not found.', 'bakpak-forms'),
-            '',
-            array('response' => 404)
-        );
-    }
-
-    $path = self::get_file_path($file->stored_name);
-
-    if (!$path) {
-        wp_die(
-            esc_html__('File not found.', 'bakpak-forms'),
-            '',
-            array('response' => 404)
-        );
-    }
-
-    $allowed_mimes = self::allowed_mimes();
-    $extension = strtolower(pathinfo($file->stored_name, PATHINFO_EXTENSION));
-
-    if (
-        !isset($allowed_mimes[$extension]) ||
-        $file->mime_type !== $allowed_mimes[$extension]
-    ) {
-        wp_die(
-            esc_html__('Invalid file type.', 'bakpak-forms'),
-            '',
-            array('response' => 403)
-        );
-    }
-
-    $inline = in_array($extension, array('jpg', 'jpeg', 'png', 'webp', 'pdf'), true);
-
-    nocache_headers();
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Type: ' . $allowed_mimes[$extension]);
-    header('Content-Length: ' . filesize($path));
-    header(
-        'Content-Disposition: ' .
-        ($inline ? 'inline' : 'attachment') .
-        '; filename="' . str_replace('"', '', basename($file->original_name)) . '"'
-    );
-
-    readfile($path);
-    exit;
-}
-
 }
