@@ -437,17 +437,17 @@ class BPF_Admin_Forms
         $notice = sanitize_key(wp_unslash($_GET['bpf_notice']));
 
         $messages = array(
-            'restored' => __('Form restored as a draft.', 'bakpak-forms'),
-            'created' => __('Form created successfully.', 'bakpak-forms'),
-            'updated' => __('Form updated successfully.', 'bakpak-forms'),
-            'duplicated' => __('Form duplicated successfully.', 'bakpak-forms'),
-            'published' => __('Form published successfully.', 'bakpak-forms'),
-            'closed' => __('Form closed successfully.', 'bakpak-forms'),
-            'reopened' => __('Form reopened successfully.', 'bakpak-forms'),
-            'unpublished' => __('Form unpublished successfully.', 'bakpak-forms'),
-            'archived' => __('Form archived successfully.', 'bakpak-forms'),
-            'deleted' => __('Form permanently deleted.', 'bakpak-forms'),
-            'error' => __('The requested operation could not be completed. Check that the form has a title and at least one valid question before publishing.', 'bakpak-forms'),
+            'restored' => __('Formulario restaurado como borrador.', 'bakpak-forms'),
+            'created' => __('Formulario creado correctamente.', 'bakpak-forms'),
+            'updated' => __('Formulario actualizado correctamente.', 'bakpak-forms'),
+            'duplicated' => __('Formulario duplicado correctamente.', 'bakpak-forms'),
+            'published' => __('Formulario publicado correctamente.', 'bakpak-forms'),
+            'closed' => __('Formulario cerrado correctamente.', 'bakpak-forms'),
+            'reopened' => __('Formulario reabierto correctamente.', 'bakpak-forms'),
+            'unpublished' => __('Formulario despublicado correctamente.', 'bakpak-forms'),
+            'archived' => __('Formulario archivado correctamente.', 'bakpak-forms'),
+            'deleted' => __('Formulario eliminado de forma permanente.', 'bakpak-forms'),
+            'error' => __('No se pudo completar la operación. Revisa que el formulario tenga título y al menos una pregunta válida antes de publicarlo.', 'bakpak-forms'),
         );
 
         if (!isset($messages[$notice])) {
