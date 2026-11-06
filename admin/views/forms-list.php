@@ -1,4 +1,3 @@
-
 <?php
 
 if (!defined('ABSPATH')) {
@@ -166,6 +165,26 @@ $status_labels = array(
                                 <?php esc_html_e('Edit', 'bakpak-forms'); ?>
                             </a>
 
+  <span aria-hidden="true"> | </span>
+
+<?php
+$responses_url = add_query_arg(
+    array(
+        'page' => 'bakpak-forms',
+        'action' => 'submissions',
+        'form_id' => $form_id,
+    ),
+    admin_url('admin.php')
+);
+
+$response_count = isset($submission_counts[$form_id])
+    ? $submission_counts[$form_id]
+    : 0;
+?>
+<a href="<?php echo esc_url($responses_url); ?>">
+    <?php printf(esc_html__('Responses (%d)', 'bakpak-forms'), $response_count); ?>
+</a>
+
                             <?php if ($status === 'published' || $status === 'closed') : ?>
                                 <span aria-hidden="true"> | </span>
 
@@ -303,7 +322,7 @@ $status_labels = array(
                                 </button>
                             </form>
                         </td>
-                    </tr>
+                                        </tr>
                 <?php endforeach; ?>
             </tbody>
         </table>
