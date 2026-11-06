@@ -17,6 +17,7 @@ define('BPF_PLUGIN_FILE', __FILE__);
 define('BPF_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('BPF_PLUGIN_URL', plugin_dir_url(__FILE__));
 
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-xlsx-writer.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-database.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-activator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-deactivator.php';
