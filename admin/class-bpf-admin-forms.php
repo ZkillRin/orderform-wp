@@ -207,8 +207,8 @@ class BPF_Admin_Forms
 
             $row = array(
                 absint($submission->id),
-                mysql2date('Y-m-d H:i:s', $submission->submitted_at),
-                $submission->status,
+                BPF_Xlsx_Writer::date_cell($submission->submitted_at),
+                (string) $submission->status,
             );
 
             foreach ($questions as $question) {
@@ -228,13 +228,19 @@ class BPF_Admin_Forms
             $rows[] = $row;
         }
 
+        $path = BPF_Xlsx_Writer::build('Responses', $header, $rows);
+
+        if (is_wp_error($path)) {
+            wp_die(esc_html($path->get_error_message()));
+        }
+
         $filename = sanitize_title($form->title);
 
         if ($filename === '') {
             $filename = 'form-' . $form_id;
         }
 
-        $filename .= '-responses-' . gmdate('Y-m-d') . '.csv';
+        $filename .= '-responses-' . gmdate('Y-m-d') . '.xlsx';
 
         while (ob_get_level() > 0) {
             ob_end_clean();
@@ -242,20 +248,12 @@ class BPF_Admin_Forms
 
         nocache_headers();
         header('X-Content-Type-Options: nosniff');
-        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Length: ' . filesize($path));
 
-        $output = fopen('php://output', 'w');
-
-        fwrite($output, "\xEF\xBB\xBF");
-
-        fputcsv($output, array_map(array(__CLASS__, 'csv_safe'), $header), ',', '"', '');
-
-        foreach ($rows as $row) {
-            fputcsv($output, array_map(array(__CLASS__, 'csv_safe'), $row), ',', '"', '');
-        }
-
-        fclose($output);
+        readfile($path);
+        unlink($path);
         exit;
     }
 
@@ -393,17 +391,6 @@ class BPF_Admin_Forms
         $result = BPF_Forms::delete($form_id);
 
         self::redirect(is_wp_error($result) ? 'error' : 'deleted');
-    }
-
-    private static function csv_safe($value)
-    {
-        $value = (string) $value;
-
-        if ($value !== '' && strpbrk($value[0], "=+-@\t\r") !== false) {
-            return "'" . $value;
-        }
-
-        return $value;
     }
 
     private static function authorize()

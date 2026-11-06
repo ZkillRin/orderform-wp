@@ -33,15 +33,15 @@ class BPF_Forms
     }
 
     public static function get_public_by_slug($slug)
-{
-    $form = self::get_by_slug($slug);
+    {
+        $form = self::get_by_slug($slug);
 
-    if (!$form || !in_array($form->status, array('published', 'closed'), true)) {
-        return false;
+        if (!$form || !in_array($form->status, array('published', 'closed'), true)) {
+            return false;
+        }
+
+        return $form;
     }
-
-    return $form;
-}
 
     public static function get_schema($id)
     {
@@ -308,78 +308,78 @@ class BPF_Forms
     }
 
     public static function close($id)
-{
-    $id = absint($id);
-    $form = self::get_by_id($id);
+    {
+        $id = absint($id);
+        $form = self::get_by_id($id);
 
-    if (!$form) {
-        return new WP_Error(
-            'bpf_form_not_found',
-            __('Form not found.', 'bakpak-forms')
+        if (!$form) {
+            return new WP_Error(
+                'bpf_form_not_found',
+                __('Form not found.', 'bakpak-forms')
+            );
+        }
+
+        if ($form->status !== 'published') {
+            return new WP_Error(
+                'bpf_form_not_published',
+                __('Only published forms can be closed.', 'bakpak-forms')
+            );
+        }
+
+        $updated = BPF_Form_Repository::update(
+            $id,
+            array(
+                'status' => 'closed',
+                'updated_at' => current_time('mysql'),
+            )
         );
+
+        if ($updated === false) {
+            return new WP_Error(
+                'bpf_close_error',
+                __('The form could not be closed.', 'bakpak-forms')
+            );
+        }
+
+        return true;
     }
 
-    if ($form->status !== 'published') {
-        return new WP_Error(
-            'bpf_form_not_published',
-            __('Only published forms can be closed.', 'bakpak-forms')
+    public static function reopen($id)
+    {
+        $id = absint($id);
+        $form = self::get_by_id($id);
+
+        if (!$form) {
+            return new WP_Error(
+                'bpf_form_not_found',
+                __('Form not found.', 'bakpak-forms')
+            );
+        }
+
+        if ($form->status !== 'closed') {
+            return new WP_Error(
+                'bpf_form_not_closed',
+                __('Only closed forms can be reopened.', 'bakpak-forms')
+            );
+        }
+
+        $updated = BPF_Form_Repository::update(
+            $id,
+            array(
+                'status' => 'published',
+                'updated_at' => current_time('mysql'),
+            )
         );
+
+        if ($updated === false) {
+            return new WP_Error(
+                'bpf_reopen_error',
+                __('The form could not be reopened.', 'bakpak-forms')
+            );
+        }
+
+        return true;
     }
-
-    $updated = BPF_Form_Repository::update(
-        $id,
-        array(
-            'status' => 'closed',
-            'updated_at' => current_time('mysql'),
-        )
-    );
-
-    if ($updated === false) {
-        return new WP_Error(
-            'bpf_close_error',
-            __('The form could not be closed.', 'bakpak-forms')
-        );
-    }
-
-    return true;
-}
-
-public static function reopen($id)
-{
-    $id = absint($id);
-    $form = self::get_by_id($id);
-
-    if (!$form) {
-        return new WP_Error(
-            'bpf_form_not_found',
-            __('Form not found.', 'bakpak-forms')
-        );
-    }
-
-    if ($form->status !== 'closed') {
-        return new WP_Error(
-            'bpf_form_not_closed',
-            __('Only closed forms can be reopened.', 'bakpak-forms')
-        );
-    }
-
-    $updated = BPF_Form_Repository::update(
-        $id,
-        array(
-            'status' => 'published',
-            'updated_at' => current_time('mysql'),
-        )
-    );
-
-    if ($updated === false) {
-        return new WP_Error(
-            'bpf_reopen_error',
-            __('The form could not be reopened.', 'bakpak-forms')
-        );
-    }
-
-    return true;
-}
 
     public static function unpublish($id)
     {
