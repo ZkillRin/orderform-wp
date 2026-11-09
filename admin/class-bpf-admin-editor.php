@@ -47,13 +47,13 @@ class BPF_Admin_Editor
             : '';
 
         $notices = array(
-            'schema_saved' => array(
+                        'schema_saved' => array(
                 'success',
-                __('Form structure saved successfully.', 'bakpak-forms'),
+                __('Formulario guardado correctamente.', 'bakpak-forms'),
             ),
             'schema_error' => array(
                 'error',
-                __('The form structure could not be saved. Check the configuration and try again.', 'bakpak-forms'),
+                __('No se pudo guardar el formulario. Revisa la configuración e inténtalo de nuevo.', 'bakpak-forms'),
             ),
         );
 
