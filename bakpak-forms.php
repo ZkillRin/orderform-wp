@@ -62,4 +62,24 @@ if (is_admin()) {
         'plugins_loaded',
         array('BPF_Admin', 'init')
     );
+    
+    add_action(
+        'admin_enqueue_scripts',
+        function () {
+            $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+
+            if ($page !== 'bakpak-forms') {
+                return;
+            }
+
+            $path = BPF_PLUGIN_DIR . 'admin/css/bpf-admin-ui.css';
+
+            wp_enqueue_style(
+                'bpf-admin-ui',
+                BPF_PLUGIN_URL . 'admin/css/bpf-admin-ui.css',
+                array(),
+                file_exists($path) ? (string) filemtime($path) : BPF_VERSION
+            );
+        }
+    );
 }
