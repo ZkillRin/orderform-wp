@@ -4,6 +4,15 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+$css_path = dirname(__FILE__, 2) . '/css/bpf-submissions.css';
+
+wp_enqueue_style(
+    'bpf-submissions',
+    plugins_url('admin/css/bpf-submissions.css', dirname(__FILE__, 3) . '/bakpak-forms.php'),
+    array(),
+    file_exists($css_path) ? filemtime($css_path) : '1.0'
+);
+
 $responses = json_decode($submission->response_data, true);
 
 if (!is_array($responses)) {
@@ -21,197 +30,322 @@ $files_by_question = array();
 foreach ($files as $file) {
     $files_by_question[$file->question_id][] = $file;
 }
+
+$back_url = add_query_arg(
+    array(
+        'page' => 'bakpak-forms',
+        'action' => 'submissions',
+        'form_id' => absint($form->id),
+    ),
+    admin_url('admin.php')
+);
+
+$view_url = function ($id) use ($form) {
+    return add_query_arg(
+        array(
+            'page' => 'bakpak-forms',
+            'action' => 'view_submission',
+            'form_id' => absint($form->id),
+            'submission_id' => absint($id),
+        ),
+        admin_url('admin.php')
+    );
+};
+
+$ordered = array();
+
+foreach (BPF_Form_Repository::get_submissions(absint($form->id)) as $item) {
+    $ordered[] = array(
+        'id' => absint($item->id),
+        'timestamp' => (int) mysql2date('U', $item->submitted_at),
+    );
+}
+
+usort($ordered, function ($a, $b) {
+    if ($a['timestamp'] === $b['timestamp']) {
+        return $b['id'] - $a['id'];
+    }
+
+    return $b['timestamp'] - $a['timestamp'];
+});
+
+$position = 0;
+$newer_url = '';
+$older_url = '';
+
+foreach ($ordered as $index => $item) {
+    if ($item['id'] === absint($submission->id)) {
+        $position = $index + 1;
+
+        if (isset($ordered[$index - 1])) {
+            $newer_url = $view_url($ordered[$index - 1]['id']);
+        }
+
+        if (isset($ordered[$index + 1])) {
+            $older_url = $view_url($ordered[$index + 1]['id']);
+        }
+
+        break;
+    }
+}
+
+$status = trim((string) $submission->status);
+
+if ($status === '') {
+    $status = 'received';
+}
+
+$status_key = strtolower($status);
+$tone = 'muted';
+
+if (in_array($status_key, array('new', 'pending', 'unread', 'received'), true)) {
+    $tone = 'new';
+} elseif (in_array($status_key, array('read', 'reviewed', 'processed', 'completed', 'approved'), true)) {
+    $tone = 'done';
+}
+
+$date_label = mysql2date(
+    get_option('date_format') . ' ' . get_option('time_format'),
+    $submission->submitted_at
+);
+
+$file_access_url = function ($file) {
+    return wp_nonce_url(
+        add_query_arg(
+            array(
+                'action' => 'bpf_access_file',
+                'file_id' => absint($file->id),
+            ),
+            admin_url('admin-post.php')
+        ),
+        'bpf_access_file_' . absint($file->id)
+    );
+};
+
+$icon_clip = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.2-8.2"/></svg>';
 ?>
 
-<div class="wrap">
-    <h1><?php echo esc_html($form->title); ?></h1>
+<div class="wrap bpf-resp bpf-detail">
+    <div class="bpf-resp-head">
+        <div>
+            <a href="<?php echo esc_url($back_url); ?>" class="bpf-resp-back">
+                &larr; <?php esc_html_e('Back to responses', 'bakpak-forms'); ?>
+            </a>
+            <h1 class="bpf-d-title"><?php echo esc_html($form->title); ?></h1>
+        </div>
 
-    <a
-        href="<?php
-        echo esc_url(
-            add_query_arg(
-                array(
-                    'page' => 'bakpak-forms',
-                    'action' => 'submissions',
-                    'form_id' => absint($form->id),
-                ),
-                admin_url('admin.php')
-            )
-        );
-        ?>"
-        class="page-title-action"
-    >
-        <?php esc_html_e('Back to responses', 'bakpak-forms'); ?>
-    </a>
+        <div class="bpf-d-nav">
+            <?php if ($position > 0) : ?>
+                <span class="bpf-d-position">
+                    <?php echo absint($position); ?> / <?php echo absint(count($ordered)); ?>
+                </span>
+            <?php endif; ?>
 
-    <hr class="wp-header-end">
+            <a
+                href="<?php echo $newer_url !== '' ? esc_url($newer_url) : '#'; ?>"
+                class="bpf-btn bpf-btn-light<?php echo $newer_url === '' ? ' is-disabled' : ''; ?>"
+            >
+                &larr; <?php esc_html_e('Newer', 'bakpak-forms'); ?>
+            </a>
 
-    <h2>
-        <?php
-        printf(
-            esc_html__('Submission #%d', 'bakpak-forms'),
-            absint($submission->id)
-        );
-        ?>
-    </h2>
+            <a
+                href="<?php echo $older_url !== '' ? esc_url($older_url) : '#'; ?>"
+                class="bpf-btn bpf-btn-light<?php echo $older_url === '' ? ' is-disabled' : ''; ?>"
+            >
+                <?php esc_html_e('Older', 'bakpak-forms'); ?> &rarr;
+            </a>
+        </div>
+    </div>
 
-    <p>
-        <strong><?php esc_html_e('Date:', 'bakpak-forms'); ?></strong>
-        <?php
-        echo esc_html(
-            mysql2date(
-                get_option('date_format') . ' ' . get_option('time_format'),
-                $submission->submitted_at
-            )
-        );
-        ?>
-    </p>
+    <div class="bpf-detail-layout">
+        <div class="bpf-detail-main">
+            <?php foreach ($schema['sections'] as $section) : ?>
+                <section class="bpf-card-item">
+                    <?php if (!empty($section['title'])) : ?>
+                        <h2 class="bpf-d-section-title"><?php echo esc_html($section['title']); ?></h2>
+                    <?php endif; ?>
 
-    <p>
-        <strong><?php esc_html_e('Status:', 'bakpak-forms'); ?></strong>
-        <?php echo esc_html(ucfirst($submission->status)); ?>
-    </p>
+                    <?php foreach ($section['questions'] as $question) : ?>
+                        <?php
+                        $qid = $question['id'];
+                        $type = $question['type'];
+                        $answer = isset($responses[$qid]) ? $responses[$qid] : null;
+                        ?>
 
-    <?php foreach ($schema['sections'] as $section) : ?>
+                        <div class="bpf-d-q">
+                            <div class="bpf-d-label"><?php echo esc_html($question['label']); ?></div>
 
-        <h2><?php echo esc_html($section['title']); ?></h2>
+                            <?php if ($type === 'file_upload') : ?>
 
-        <?php foreach ($section['questions'] as $question) : ?>
+                                <?php
+                                $question_files = isset($files_by_question[$qid])
+                                    ? $files_by_question[$qid]
+                                    : array();
+                                ?>
 
-            <?php
-            $qid = $question['id'];
-            $type = $question['type'];
-            $answer = isset($responses[$qid]) ? $responses[$qid] : null;
-            ?>
+                                <?php if (empty($question_files)) : ?>
 
-            <div class="postbox" style="padding: 16px; margin-bottom: 16px;">
+                                    <div class="bpf-d-empty"><?php esc_html_e('No file uploaded.', 'bakpak-forms'); ?></div>
 
-                <h3 style="margin-top: 0;">
-                    <?php echo esc_html($question['label']); ?>
-                </h3>
+                                <?php else : ?>
 
-                <?php if ($type === 'file_upload') : ?>
+                                    <?php foreach ($question_files as $file) : ?>
+                                        <?php
+                                        $file_url = $file_access_url($file);
+                                        $extension = strtolower(pathinfo($file->original_name, PATHINFO_EXTENSION));
+                                        $is_image = in_array($extension, array('jpg', 'jpeg', 'png', 'webp'), true);
 
-                    <?php $question_files = isset($files_by_question[$qid])
-                        ? $files_by_question[$qid]
-                        : array(); ?>
+                                        if ($is_image) {
+                                            $action_label = __('Open image', 'bakpak-forms');
+                                        } elseif ($extension === 'pdf') {
+                                            $action_label = __('Open PDF', 'bakpak-forms');
+                                        } else {
+                                            $action_label = __('Download file', 'bakpak-forms');
+                                        }
 
-                    <?php if (empty($question_files)) : ?>
+                                        $opens_new_tab = $is_image || $extension === 'pdf';
+                                        ?>
 
-                        <p><?php esc_html_e('No file uploaded.', 'bakpak-forms'); ?></p>
+                                        <div class="bpf-d-file-block">
+                                            <div class="bpf-d-file">
+                                                <span class="bpf-d-file-ext"><?php echo esc_html($extension !== '' ? substr($extension, 0, 4) : 'file'); ?></span>
 
-                    <?php else : ?>
+                                                <div class="bpf-d-file-info">
+                                                    <div class="bpf-d-file-name"><?php echo esc_html($file->original_name); ?></div>
+                                                    <div class="bpf-d-file-size"><?php echo esc_html(size_format($file->file_size)); ?></div>
+                                                </div>
 
-                        <?php foreach ($question_files as $file) : ?>
+                                                <a
+                                                    href="<?php echo esc_url($file_url); ?>"
+                                                    class="bpf-btn bpf-btn-light"
+                                                    <?php echo $opens_new_tab ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>
+                                                >
+                                                    <?php echo esc_html($action_label); ?>
+                                                </a>
+                                            </div>
 
-                            <?php
-                            $file_url = wp_nonce_url(
-                                add_query_arg(
-                                    array(
-                                        'action' => 'bpf_access_file',
-                                        'file_id' => absint($file->id),
-                                    ),
-                                    admin_url('admin-post.php')
-                                ),
-                                'bpf_access_file_' . absint($file->id)
-                            );
+                                            <?php if ($is_image) : ?>
+                                                <a
+                                                    href="<?php echo esc_url($file_url); ?>"
+                                                    class="bpf-d-img"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                >
+                                                    <img
+                                                        src="<?php echo esc_url($file_url); ?>"
+                                                        alt="<?php echo esc_attr($file->original_name); ?>"
+                                                        loading="lazy"
+                                                    >
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
 
-                            $extension = strtolower(pathinfo($file->original_name, PATHINFO_EXTENSION));
-                            ?>
+                                <?php endif; ?>
 
-                            <p>
-                                <strong><?php echo esc_html($file->original_name); ?></strong>
-                                (<?php echo esc_html(size_format($file->file_size)); ?>)
-                            </p>
+                            <?php elseif (in_array($type, array('multiple_choice', 'dropdown', 'checkboxes'), true)) : ?>
 
-                            <?php if (in_array($extension, array('jpg', 'jpeg', 'png', 'webp'), true)) : ?>
+                                <?php
+                                $options = isset($question['settings']['options'])
+                                    ? $question['settings']['options']
+                                    : array();
 
-                                <p>
-                                    <a href="<?php echo esc_url($file_url); ?>" target="_blank" rel="noopener noreferrer">
-                                        <?php esc_html_e('Open image', 'bakpak-forms'); ?>
-                                    </a>
-                                </p>
+                                $selected_values = is_array($answer) ? $answer : array($answer);
+                                $labels = array();
 
-                                <img
-                                    src="<?php echo esc_url($file_url); ?>"
-                                    alt="<?php echo esc_attr($file->original_name); ?>"
-                                    style="display: block; max-width: 100%; height: auto; max-height: 400px;"
-                                >
+                                foreach ($options as $index => $option) {
+                                    $option_id = isset($option['id'])
+                                        ? $option['id']
+                                        : $qid . '-option-' . $index;
 
-                            <?php elseif ($extension === 'pdf') : ?>
+                                    if (in_array($option_id, $selected_values, true)) {
+                                        $labels[] = $option['label'];
+                                    }
+                                }
+                                ?>
 
-                                <p>
-                                    <a href="<?php echo esc_url($file_url); ?>" target="_blank" rel="noopener noreferrer">
-                                        <?php esc_html_e('Open PDF', 'bakpak-forms'); ?>
-                                    </a>
-                                </p>
+                                <?php if (empty($labels)) : ?>
+
+                                    <div class="bpf-d-empty"><?php esc_html_e('No answer.', 'bakpak-forms'); ?></div>
+
+                                <?php else : ?>
+
+                                    <div class="bpf-pills">
+                                        <?php foreach ($labels as $label) : ?>
+                                            <span class="bpf-pill"><?php echo esc_html($label); ?></span>
+                                        <?php endforeach; ?>
+                                    </div>
+
+                                <?php endif; ?>
 
                             <?php else : ?>
 
-                                <p>
-                                    <a href="<?php echo esc_url($file_url); ?>">
-                                        <?php esc_html_e('Download file', 'bakpak-forms'); ?>
-                                    </a>
-                                </p>
+                                <?php if (is_string($answer) && $answer !== '') : ?>
+
+                                    <div class="bpf-d-value"><?php echo esc_html($answer); ?></div>
+
+                                <?php else : ?>
+
+                                    <div class="bpf-d-empty"><?php esc_html_e('No answer.', 'bakpak-forms'); ?></div>
+
+                                <?php endif; ?>
 
                             <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </section>
+            <?php endforeach; ?>
+        </div>
 
+        <aside class="bpf-detail-side">
+            <div class="bpf-card-item">
+                <h2 class="bpf-side-title">
+                    <?php printf(esc_html__('Submission #%d', 'bakpak-forms'), absint($submission->id)); ?>
+                </h2>
+
+                <div class="bpf-side-row">
+                    <span class="bpf-side-key"><?php esc_html_e('Status:', 'bakpak-forms'); ?></span>
+                    <span class="bpf-status bpf-tone-<?php echo esc_attr($tone); ?>">
+                        <i></i><?php echo esc_html(ucfirst($status)); ?>
+                    </span>
+                </div>
+
+                <div class="bpf-side-row">
+                    <span class="bpf-side-key"><?php esc_html_e('Date:', 'bakpak-forms'); ?></span>
+                    <span class="bpf-side-val"><?php echo esc_html($date_label); ?></span>
+                </div>
+
+                <?php if (!empty($files)) : ?>
+                    <div class="bpf-side-files">
+                        <div class="bpf-pair-label">
+                            <?php echo $icon_clip; ?>
+                            <?php esc_html_e('Files', 'bakpak-forms'); ?> (<?php echo absint(count($files)); ?>)
+                        </div>
+
+                        <?php foreach ($files as $file) : ?>
+                            <?php
+                            $extension = strtolower(pathinfo($file->original_name, PATHINFO_EXTENSION));
+                            $is_image = in_array($extension, array('jpg', 'jpeg', 'png', 'webp'), true);
+                            $file_url = $file_access_url($file);
+                            ?>
+                            <a
+                                class="bpf-chip"
+                                href="<?php echo esc_url($file_url); ?>"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="<?php echo esc_attr($file->original_name); ?>"
+                            >
+                                <?php if ($is_image) : ?>
+                                    <img src="<?php echo esc_url($file_url); ?>" alt="" loading="lazy">
+                                <?php else : ?>
+                                    <span class="bpf-chip-ext"><?php echo esc_html($extension !== '' ? substr($extension, 0, 4) : 'file'); ?></span>
+                                <?php endif; ?>
+                                <span class="bpf-chip-name"><?php echo esc_html($file->original_name); ?></span>
+                            </a>
                         <?php endforeach; ?>
-
-                    <?php endif; ?>
-
-                <?php elseif (in_array($type, array('multiple_choice', 'dropdown', 'checkboxes'), true)) : ?>
-
-                    <?php
-                    $options = isset($question['settings']['options'])
-                        ? $question['settings']['options']
-                        : array();
-
-                    $selected_values = is_array($answer) ? $answer : array($answer);
-                    $labels = array();
-
-                    foreach ($options as $index => $option) {
-                        $option_id = isset($option['id'])
-                            ? $option['id']
-                            : $qid . '-option-' . $index;
-
-                        if (in_array($option_id, $selected_values, true)) {
-                            $labels[] = $option['label'];
-                        }
-                    }
-                    ?>
-
-                    <?php if (empty($labels)) : ?>
-
-                        <p><?php esc_html_e('No answer.', 'bakpak-forms'); ?></p>
-
-                    <?php else : ?>
-
-                        <ul>
-                            <?php foreach ($labels as $label) : ?>
-                                <li><?php echo esc_html($label); ?></li>
-                            <?php endforeach; ?>
-                        </ul>
-
-                    <?php endif; ?>
-
-                <?php else : ?>
-
-                    <?php if (is_string($answer) && $answer !== '') : ?>
-
-                        <p style="white-space: pre-wrap;"><?php echo esc_html($answer); ?></p>
-
-                    <?php else : ?>
-
-                        <p><?php esc_html_e('No answer.', 'bakpak-forms'); ?></p>
-
-                    <?php endif; ?>
-
+                    </div>
                 <?php endif; ?>
-
             </div>
-
-        <?php endforeach; ?>
-
-    <?php endforeach; ?>
+        </aside>
+    </div>
 </div>

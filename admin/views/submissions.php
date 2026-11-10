@@ -10,17 +10,18 @@ if (is_wp_error($schema)) {
     $schema = array('sections' => array());
 }
 
-$column_questions = array();
+$all_questions = array();
 
 foreach ($schema['sections'] as $section) {
     foreach ($section['questions'] as $question) {
         if ($question['type'] !== 'file_upload') {
-            $column_questions[] = $question;
+            $all_questions[] = $question;
         }
     }
 }
 
-$column_questions = array_slice($column_questions, 0, 4);
+$summary_questions = array_slice($all_questions, 0, 4);
+$extra_questions = array_slice($all_questions, 4);
 
 $submissions = BPF_Form_Repository::get_submissions(absint($form->id));
 
@@ -36,150 +37,578 @@ $export_url = wp_nonce_url(
 );
 
 $back_url = admin_url('admin.php?page=bakpak-forms');
+
+$status_tone = function ($status) {
+    $status = strtolower($status);
+
+    if (in_array($status, array('new', 'pending', 'unread', 'received'), true)) {
+        return 'new';
+    }
+
+    if (in_array($status, array('read', 'reviewed', 'processed', 'completed', 'approved'), true)) {
+        return 'done';
+    }
+
+    return 'muted';
+};
+
+$rows = array();
+$statuses = array();
+
+foreach ($submissions as $submission) {
+    $data = json_decode($submission->response_data, true);
+
+    if (!is_array($data)) {
+        $data = array();
+    }
+
+    $files = array();
+
+    foreach (BPF_Form_Repository::get_submission_files($submission->id) as $file) {
+        $extension = strtolower(pathinfo($file->original_name, PATHINFO_EXTENSION));
+
+        $files[] = array(
+            'name' => $file->original_name,
+            'size' => size_format($file->file_size),
+            'extension' => $extension,
+            'is_image' => in_array($extension, array('jpg', 'jpeg', 'png', 'webp'), true),
+            'url' => wp_nonce_url(
+                add_query_arg(
+                    array(
+                        'action' => 'bpf_access_file',
+                        'file_id' => absint($file->id),
+                    ),
+                    admin_url('admin-post.php')
+                ),
+                'bpf_access_file_' . absint($file->id)
+            ),
+        );
+    }
+
+    $answers = array();
+
+    foreach ($all_questions as $question) {
+        $answer = isset($data[$question['id']]) ? $data[$question['id']] : null;
+
+        $answers[] = array(
+            'label' => $question['label'],
+            'text' => BPF_Admin_Forms::format_answer($question, $answer),
+        );
+    }
+
+    $status = trim((string) $submission->status);
+
+    if ($status === '') {
+        $status = 'received';
+    }
+
+    if (!isset($statuses[$status])) {
+        $statuses[$status] = 0;
+    }
+
+    $statuses[$status]++;
+
+    $rows[] = array(
+        'id' => absint($submission->id),
+        'timestamp' => (int) mysql2date('U', $submission->submitted_at),
+        'date' => mysql2date(
+            get_option('date_format') . ' ' . get_option('time_format'),
+            $submission->submitted_at
+        ),
+        'status' => $status,
+        'answers' => $answers,
+        'files' => $files,
+        'view_url' => add_query_arg(
+            array(
+                'page' => 'bakpak-forms',
+                'action' => 'view_submission',
+                'form_id' => absint($form->id),
+                'submission_id' => absint($submission->id),
+            ),
+            admin_url('admin.php')
+        ),
+    );
+}
+
+$render_pair = function ($label, $text, $full) {
+    $is_empty = $text === '';
+    ?>
+    <div class="bpf-pair">
+        <div class="bpf-pair-label"><?php echo esc_html($label); ?></div>
+        <div class="bpf-pair-value<?php echo $is_empty ? ' bpf-cell-empty' : ''; ?>">
+            <?php echo $is_empty ? '—' : esc_html($full ? $text : wp_trim_words($text, 30)); ?>
+        </div>
+    </div>
+    <?php
+};
+
+$render_files = function ($files) {
+    if (empty($files)) {
+        return;
+    }
+    ?>
+    <div class="bpf-files">
+        <?php foreach ($files as $file) : ?>
+            <a
+                class="bpf-chip"
+                href="<?php echo esc_url($file['url']); ?>"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="<?php echo esc_attr($file['name'] . ' (' . $file['size'] . ')'); ?>"
+            >
+                <?php if ($file['is_image']) : ?>
+                    <img src="<?php echo esc_url($file['url']); ?>" alt="" loading="lazy">
+                <?php else : ?>
+                    <span class="bpf-chip-ext"><?php echo esc_html($file['extension'] !== '' ? substr($file['extension'], 0, 4) : 'file'); ?></span>
+                <?php endif; ?>
+                <span class="bpf-chip-name"><?php echo esc_html($file['name']); ?></span>
+            </a>
+        <?php endforeach; ?>
+    </div>
+    <?php
+};
+
+$icon_chevron = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+$icon_open = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>';
+$icon_clip = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.2-8.2"/></svg>';
+$icon_search = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+$icon_cards = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/></svg>';
+$icon_table = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>';
+$icon_download = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>';
+$css_path = dirname(__FILE__, 2) . '/css/bpf-submissions.css';
+
+wp_enqueue_style(
+    'bpf-submissions',
+    plugins_url('admin/css/bpf-submissions.css', dirname(__FILE__, 3) . '/bakpak-forms.php'),
+    array(),
+    file_exists($css_path) ? filemtime($css_path) : '1.0'
+);
+
+$table_colspan = 5 + count($summary_questions);
 ?>
 
-<style>
-    .bpf-responses-bar { display: flex; justify-content: space-between; align-items: center; margin: 16px 0; gap: 12px; flex-wrap: wrap; }
-    .bpf-responses-bar input[type="search"] { min-width: 280px; }
-    .bpf-responses-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .bpf-responses-table { border-radius: 8px; overflow: hidden; }
-    .bpf-responses-table th { font-weight: 600; }
-    .bpf-responses-table td { vertical-align: middle; }
-    .bpf-responses-table tbody tr:hover { background: #f6f7f7; }
-    .bpf-cell-empty { color: #a7aaad; }
-    .bpf-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #f0f6fc; color: #2271b1; font-size: 12px; }
-    .bpf-badge-muted { background: #f6f7f7; color: #787c82; }
-</style>
+<div class="wrap bpf-resp bpf-view-cards" id="bpf-resp">
+    <div class="bpf-resp-head">
+        <div>
+            <a href="<?php echo esc_url($back_url); ?>" class="bpf-resp-back">
+                &larr; <?php esc_html_e('Back to forms', 'bakpak-forms'); ?>
+            </a>
+            <h1 class="bpf-resp-title"><?php echo esc_html($form->title); ?></h1>
+        </div>
 
-<div class="wrap">
-    <h1 class="wp-heading-inline"><?php echo esc_html($form->title); ?></h1>
+        <?php if (!empty($rows)) : ?>
+            <a href="<?php echo esc_url($export_url); ?>" class="bpf-btn bpf-btn-dark">
+                <?php echo $icon_download; ?>
+                <?php esc_html_e('Export to Excel', 'bakpak-forms'); ?>
+            </a>
+        <?php endif; ?>
+    </div>
 
-    <a href="<?php echo esc_url($back_url); ?>" class="page-title-action">
-        <?php esc_html_e('Back to forms', 'bakpak-forms'); ?>
-    </a>
+    <?php if (empty($rows)) : ?>
 
-    <hr class="wp-header-end">
-
-    <?php if (empty($submissions)) : ?>
-
-        <div class="notice notice-info inline">
-            <p><?php esc_html_e('No responses yet.', 'bakpak-forms'); ?></p>
+        <div class="bpf-empty">
+            <strong><?php esc_html_e('No responses yet.', 'bakpak-forms'); ?></strong>
+            <span><?php esc_html_e('New responses will appear here as soon as they arrive.', 'bakpak-forms'); ?></span>
         </div>
 
     <?php else : ?>
 
-        <div class="bpf-responses-bar">
-            <div class="bpf-responses-actions">
-                <strong>
-                    <?php printf(esc_html__('%d responses', 'bakpak-forms'), count($submissions)); ?>
-                </strong>
-            </div>
+        <div class="bpf-tabs" id="bpf-tabs">
+            <button type="button" class="bpf-tab is-active" data-status="all">
+                <?php esc_html_e('All', 'bakpak-forms'); ?>
+                <span class="bpf-tab-count"><?php echo absint(count($rows)); ?></span>
+            </button>
 
-            <div class="bpf-responses-actions">
+            <?php foreach ($statuses as $status_key => $status_total) : ?>
+                <button type="button" class="bpf-tab" data-status="<?php echo esc_attr($status_key); ?>">
+                    <?php echo esc_html(ucfirst($status_key)); ?>
+                    <span class="bpf-tab-count"><?php echo absint($status_total); ?></span>
+                </button>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="bpf-toolbar">
+            <div class="bpf-search">
+                <?php echo $icon_search; ?>
                 <input
                     type="search"
                     id="bpf-responses-search"
                     placeholder="<?php esc_attr_e('Search responses...', 'bakpak-forms'); ?>"
+                    autocomplete="off"
                 >
+            </div>
 
-                <a href="<?php echo esc_url($export_url); ?>" class="button button-primary">
-                    <?php esc_html_e('Export to Excel', 'bakpak-forms'); ?>
-                </a>
+            <select class="bpf-select" id="bpf-sort" aria-label="<?php esc_attr_e('Sort', 'bakpak-forms'); ?>">
+                <option value="desc"><?php esc_html_e('Newest first', 'bakpak-forms'); ?></option>
+                <option value="asc"><?php esc_html_e('Oldest first', 'bakpak-forms'); ?></option>
+            </select>
+
+            <div class="bpf-segment" id="bpf-view-switch">
+                <button type="button" class="is-active" data-view="cards">
+                    <?php echo $icon_cards; ?>
+                    <?php esc_html_e('Cards', 'bakpak-forms'); ?>
+                </button>
+                <button type="button" data-view="table">
+                    <?php echo $icon_table; ?>
+                    <?php esc_html_e('Table', 'bakpak-forms'); ?>
+                </button>
+            </div>
+
+            <div class="bpf-toolbar-end">
+                <button
+                    type="button"
+                    class="bpf-link-btn"
+                    id="bpf-expand-all"
+                    data-expand="<?php esc_attr_e('Expand all', 'bakpak-forms'); ?>"
+                    data-collapse="<?php esc_attr_e('Collapse all', 'bakpak-forms'); ?>"
+                >
+                    <?php esc_html_e('Expand all', 'bakpak-forms'); ?>
+                </button>
+
+                <span
+                    class="bpf-count"
+                    id="bpf-count"
+                    data-one="<?php esc_attr_e('%d response', 'bakpak-forms'); ?>"
+                    data-many="<?php esc_attr_e('%d responses', 'bakpak-forms'); ?>"
+                ></span>
             </div>
         </div>
 
-        <table class="wp-list-table widefat striped fixed bpf-responses-table" id="bpf-responses-table">
-            <thead>
-                <tr>
-                    <th style="width: 70px;">#</th>
-                    <th style="width: 170px;"><?php esc_html_e('Date', 'bakpak-forms'); ?></th>
+        <div id="bpf-cards">
+            <?php foreach ($rows as $row) : ?>
+                <?php $has_more = !empty($extra_questions); ?>
+                <article
+                    class="bpf-card-item bpf-r-card"
+                    data-id="<?php echo absint($row['id']); ?>"
+                    data-ts="<?php echo absint($row['timestamp']); ?>"
+                    data-status="<?php echo esc_attr($row['status']); ?>"
+                >
+                    <div class="bpf-r-head">
+                        <span class="bpf-r-id">#<?php echo absint($row['id']); ?></span>
 
-                    <?php foreach ($column_questions as $question) : ?>
-                        <th><?php echo esc_html(wp_trim_words($question['label'], 6)); ?></th>
-                    <?php endforeach; ?>
+                        <span class="bpf-status bpf-tone-<?php echo esc_attr($status_tone($row['status'])); ?>">
+                            <i></i><?php echo esc_html(ucfirst($row['status'])); ?>
+                        </span>
 
-                    <th style="width: 90px;"><?php esc_html_e('Files', 'bakpak-forms'); ?></th>
-                    <th style="width: 90px;"></th>
-                </tr>
-            </thead>
+                        <span class="bpf-r-date"><?php echo esc_html($row['date']); ?></span>
 
-            <tbody>
-                <?php foreach ($submissions as $submission) : ?>
-                    <?php
-                    $data = json_decode($submission->response_data, true);
+                        <div class="bpf-r-tools">
+                            <?php if (!empty($row['files'])) : ?>
+                                <span class="bpf-files-count">
+                                    <?php echo $icon_clip; ?>
+                                    <?php echo absint(count($row['files'])); ?>
+                                </span>
+                            <?php endif; ?>
 
-                    if (!is_array($data)) {
-                        $data = array();
-                    }
+                            <a
+                                href="<?php echo esc_url($row['view_url']); ?>"
+                                class="bpf-icon-btn"
+                                title="<?php esc_attr_e('View', 'bakpak-forms'); ?>"
+                                aria-label="<?php esc_attr_e('View', 'bakpak-forms'); ?>"
+                            >
+                                <?php echo $icon_open; ?>
+                            </a>
 
-                    $file_count = count(BPF_Form_Repository::get_submission_files($submission->id));
+                            <?php if ($has_more) : ?>
+                                <button
+                                    type="button"
+                                    class="bpf-icon-btn bpf-toggle"
+                                    aria-expanded="false"
+                                    aria-label="<?php esc_attr_e('Show all answers', 'bakpak-forms'); ?>"
+                                >
+                                    <?php echo $icon_chevron; ?>
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
 
-                    $view_url = add_query_arg(
-                        array(
-                            'page' => 'bakpak-forms',
-                            'action' => 'view_submission',
-                            'form_id' => absint($form->id),
-                            'submission_id' => absint($submission->id),
-                        ),
-                        admin_url('admin.php')
-                    );
-                    ?>
+                    <div class="bpf-grid">
+                        <?php foreach ($summary_questions as $index => $question) : ?>
+                            <?php $render_pair($row['answers'][$index]['label'], $row['answers'][$index]['text'], false); ?>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <?php if ($has_more) : ?>
+                        <div class="bpf-more" data-more hidden>
+                            <div class="bpf-grid" style="margin-top: 0;">
+                                <?php foreach ($extra_questions as $offset => $question) : ?>
+                                    <?php $index = count($summary_questions) + $offset; ?>
+                                    <?php $render_pair($row['answers'][$index]['label'], $row['answers'][$index]['text'], true); ?>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php $render_files($row['files']); ?>
+                </article>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="bpf-table-card" id="bpf-table-wrap">
+            <table class="bpf-t" id="bpf-table">
+                <thead>
                     <tr>
-                        <td><strong>#<?php echo absint($submission->id); ?></strong></td>
+                        <th style="width: 70px;">#</th>
+                        <th style="width: 180px;"><?php esc_html_e('Date', 'bakpak-forms'); ?></th>
+                        <th style="width: 120px;"><?php esc_html_e('Status', 'bakpak-forms'); ?></th>
 
-                        <td>
-                            <?php
-                            echo esc_html(
-                                mysql2date(
-                                    get_option('date_format') . ' ' . get_option('time_format'),
-                                    $submission->submitted_at
-                                )
-                            );
-                            ?>
-                        </td>
-
-                        <?php foreach ($column_questions as $question) : ?>
-                            <?php
-                            $answer = isset($data[$question['id']]) ? $data[$question['id']] : null;
-                            $text = BPF_Admin_Forms::format_answer($question, $answer);
-                            ?>
-                            <td>
-                                <?php if ($text === '') : ?>
-                                    <span class="bpf-cell-empty">—</span>
-                                <?php else : ?>
-                                    <?php echo esc_html(wp_trim_words($text, 12)); ?>
-                                <?php endif; ?>
-                            </td>
+                        <?php foreach ($summary_questions as $question) : ?>
+                            <th><?php echo esc_html(wp_trim_words($question['label'], 6)); ?></th>
                         <?php endforeach; ?>
 
-                        <td>
-                            <span class="bpf-badge <?php echo $file_count ? '' : 'bpf-badge-muted'; ?>">
-                                <?php echo absint($file_count); ?>
-                            </span>
-                        </td>
-
-                        <td>
-                            <a href="<?php echo esc_url($view_url); ?>" class="button button-small">
-                                <?php esc_html_e('View', 'bakpak-forms'); ?>
-                            </a>
-                        </td>
+                        <th style="width: 80px;"><?php esc_html_e('Files', 'bakpak-forms'); ?></th>
+                        <th style="width: 96px;"></th>
                     </tr>
+                </thead>
+
+                <?php foreach ($rows as $row) : ?>
+                    <tbody
+                        class="bpf-t-group"
+                        data-id="<?php echo absint($row['id']); ?>"
+                        data-ts="<?php echo absint($row['timestamp']); ?>"
+                        data-status="<?php echo esc_attr($row['status']); ?>"
+                    >
+                        <tr class="bpf-t-row">
+                            <td><strong>#<?php echo absint($row['id']); ?></strong></td>
+
+                            <td><?php echo esc_html($row['date']); ?></td>
+
+                            <td>
+                                <span class="bpf-status bpf-tone-<?php echo esc_attr($status_tone($row['status'])); ?>">
+                                    <i></i><?php echo esc_html(ucfirst($row['status'])); ?>
+                                </span>
+                            </td>
+
+                            <?php foreach ($summary_questions as $index => $question) : ?>
+                                <?php $text = $row['answers'][$index]['text']; ?>
+                                <td>
+                                    <?php if ($text === '') : ?>
+                                        <span class="bpf-cell-empty">—</span>
+                                    <?php else : ?>
+                                        <div class="bpf-t-cell"><?php echo esc_html(wp_trim_words($text, 14)); ?></div>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endforeach; ?>
+
+                            <td>
+                                <span class="bpf-badge <?php echo empty($row['files']) ? 'bpf-badge-muted' : ''; ?>">
+                                    <?php echo absint(count($row['files'])); ?>
+                                </span>
+                            </td>
+
+                            <td>
+                                <div class="bpf-t-actions">
+                                    <a
+                                        href="<?php echo esc_url($row['view_url']); ?>"
+                                        class="bpf-icon-btn"
+                                        title="<?php esc_attr_e('View', 'bakpak-forms'); ?>"
+                                        aria-label="<?php esc_attr_e('View', 'bakpak-forms'); ?>"
+                                    >
+                                        <?php echo $icon_open; ?>
+                                    </a>
+
+                                    <?php if (!empty($all_questions) || !empty($row['files'])) : ?>
+                                        <button
+                                            type="button"
+                                            class="bpf-icon-btn bpf-toggle"
+                                            aria-expanded="false"
+                                            aria-label="<?php esc_attr_e('Show all answers', 'bakpak-forms'); ?>"
+                                        >
+                                            <?php echo $icon_chevron; ?>
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <?php if (!empty($all_questions) || !empty($row['files'])) : ?>
+                            <tr class="bpf-t-detail" data-more hidden>
+                                <td colspan="<?php echo absint($table_colspan); ?>">
+                                    <div class="bpf-grid">
+                                        <?php foreach ($row['answers'] as $answer_item) : ?>
+                                            <?php $render_pair($answer_item['label'], $answer_item['text'], true); ?>
+                                        <?php endforeach; ?>
+                                    </div>
+
+                                    <?php $render_files($row['files']); ?>
+                                </td>
+                            </tr>
+                        <?php endif; ?>
+                    </tbody>
                 <?php endforeach; ?>
-            </tbody>
-        </table>
+            </table>
+        </div>
+
+        <div class="bpf-empty bpf-hidden" id="bpf-noresults">
+            <strong><?php esc_html_e('No matching responses.', 'bakpak-forms'); ?></strong>
+            <span><?php esc_html_e('Try a different search or filter.', 'bakpak-forms'); ?></span>
+        </div>
 
         <script>
             (function () {
-                var input = document.getElementById('bpf-responses-search');
-                var rows = document.querySelectorAll('#bpf-responses-table tbody tr');
+                var root = document.getElementById('bpf-resp');
+                var cardsWrap = document.getElementById('bpf-cards');
+                var table = document.getElementById('bpf-table');
+                var search = document.getElementById('bpf-responses-search');
+                var sortSelect = document.getElementById('bpf-sort');
+                var countEl = document.getElementById('bpf-count');
+                var noResults = document.getElementById('bpf-noresults');
+                var expandBtn = document.getElementById('bpf-expand-all');
+                var tabs = Array.prototype.slice.call(document.querySelectorAll('#bpf-tabs .bpf-tab'));
+                var viewButtons = Array.prototype.slice.call(document.querySelectorAll('#bpf-view-switch button'));
+                var cards = Array.prototype.slice.call(cardsWrap.querySelectorAll('.bpf-r-card'));
+                var groups = Array.prototype.slice.call(table.querySelectorAll('.bpf-t-group'));
+                var texts = {};
+                var state = { status: 'all', term: '', expanded: false };
 
-                input.addEventListener('input', function () {
-                    var term = input.value.toLowerCase();
+                cards.forEach(function (card) {
+                    texts[card.getAttribute('data-id')] = card.textContent.toLowerCase().replace(/\s+/g, ' ');
+                });
 
-                    rows.forEach(function (row) {
-                        row.style.display = row.textContent.toLowerCase().indexOf(term) !== -1 ? '' : 'none';
+                function matches(item) {
+                    var statusOk = state.status === 'all' || item.getAttribute('data-status') === state.status;
+                    var termOk = state.term === '' || texts[item.getAttribute('data-id')].indexOf(state.term) !== -1;
+                    return statusOk && termOk;
+                }
+
+                function apply() {
+                    var visible = 0;
+
+                    cards.forEach(function (card) {
+                        var show = matches(card);
+                        card.classList.toggle('bpf-hidden', !show);
+                        if (show) {
+                            visible++;
+                        }
+                    });
+
+                    groups.forEach(function (group) {
+                        group.classList.toggle('bpf-hidden', !matches(group));
+                    });
+
+                    var template = visible === 1 ? countEl.getAttribute('data-one') : countEl.getAttribute('data-many');
+                    countEl.textContent = template.replace('%d', visible);
+                    noResults.classList.toggle('bpf-hidden', visible !== 0);
+                    document.getElementById('bpf-table-wrap').classList.toggle('bpf-hidden', visible === 0);
+                }
+
+                function sortItems() {
+                    var dir = sortSelect.value === 'asc' ? 1 : -1;
+
+                    function compare(a, b) {
+                        var diff = Number(a.getAttribute('data-ts')) - Number(b.getAttribute('data-ts'));
+                        if (diff === 0) {
+                            diff = Number(a.getAttribute('data-id')) - Number(b.getAttribute('data-id'));
+                        }
+                        return diff * dir;
+                    }
+
+                    cards.sort(compare).forEach(function (card) {
+                        cardsWrap.appendChild(card);
+                    });
+
+                    groups.sort(compare).forEach(function (group) {
+                        table.appendChild(group);
+                    });
+                }
+
+                function setItem(item, open) {
+                    var more = item.querySelector('[data-more]');
+
+                    if (!more) {
+                        return;
+                    }
+
+                    more.hidden = !open;
+                    item.classList.toggle('is-open', open);
+
+                    var toggle = item.querySelector('.bpf-toggle');
+
+                    if (toggle) {
+                        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    }
+                }
+
+                function toggleItem(item) {
+                    var more = item.querySelector('[data-more]');
+
+                    if (more) {
+                        setItem(item, more.hidden);
+                    }
+                }
+
+                function setView(view) {
+                    root.classList.toggle('bpf-view-cards', view === 'cards');
+                    root.classList.toggle('bpf-view-table', view === 'table');
+
+                    viewButtons.forEach(function (button) {
+                        button.classList.toggle('is-active', button.getAttribute('data-view') === view);
+                    });
+
+                    try {
+                        window.localStorage.setItem('bpf_responses_view', view);
+                    } catch (error) {}
+                }
+
+                tabs.forEach(function (tab) {
+                    tab.addEventListener('click', function () {
+                        state.status = tab.getAttribute('data-status');
+                        tabs.forEach(function (other) {
+                            other.classList.toggle('is-active', other === tab);
+                        });
+                        apply();
                     });
                 });
+
+                viewButtons.forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        setView(button.getAttribute('data-view'));
+                    });
+                });
+
+                search.addEventListener('input', function () {
+                    state.term = search.value.toLowerCase().trim();
+                    apply();
+                });
+
+                sortSelect.addEventListener('change', sortItems);
+
+                expandBtn.addEventListener('click', function () {
+                    state.expanded = !state.expanded;
+
+                    cards.concat(groups).forEach(function (item) {
+                        setItem(item, state.expanded);
+                    });
+
+                    expandBtn.textContent = state.expanded
+                        ? expandBtn.getAttribute('data-collapse')
+                        : expandBtn.getAttribute('data-expand');
+                });
+
+                root.addEventListener('click', function (event) {
+                    var toggle = event.target.closest('.bpf-toggle');
+
+                    if (toggle) {
+                        toggleItem(toggle.closest('.bpf-r-card') || toggle.closest('.bpf-t-group'));
+                        return;
+                    }
+
+                    var row = event.target.closest('.bpf-t-row');
+
+                    if (row && !event.target.closest('a, button')) {
+                        toggleItem(row.closest('.bpf-t-group'));
+                    }
+                });
+
+                var saved = 'cards';
+
+                try {
+                    saved = window.localStorage.getItem('bpf_responses_view') === 'table' ? 'table' : 'cards';
+                } catch (error) {}
+
+                setView(saved);
+                sortItems();
+                apply();
             })();
         </script>
 
