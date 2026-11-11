@@ -30,6 +30,63 @@ class BPF_File_Storage
         return untrailingslashit($directory);
     }
 
+    private static function read_head($path, $length)
+    {
+        $handle = fopen($path, 'rb');
+
+        if ($handle === false) {
+            return '';
+        }
+
+        $data = fread($handle, $length);
+        fclose($handle);
+
+        return is_string($data) ? $data : '';
+    }
+
+    private static function docx_has_document_part($path)
+    {
+        if (class_exists('ZipArchive')) {
+            $zip = new ZipArchive();
+
+            if ($zip->open($path) !== true) {
+                return false;
+            }
+
+            $found = $zip->locateName('word/document.xml') !== false;
+            $zip->close();
+
+            return $found;
+        }
+
+        $content = file_get_contents($path);
+
+        return is_string($content) && strpos($content, 'word/document.xml') !== false;
+    }
+
+    private static function content_matches_extension($path, $extension, $expected_mime)
+    {
+        if (in_array($extension, array('jpg', 'jpeg', 'png', 'webp'), true)) {
+            $info = @getimagesize($path);
+
+            return is_array($info) && isset($info['mime']) && $info['mime'] === $expected_mime;
+        }
+
+        if ($extension === 'pdf') {
+            return strpos(self::read_head($path, 1024), '%PDF-') !== false;
+        }
+
+        if ($extension === 'doc') {
+            return self::read_head($path, 8) === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+        }
+
+        if ($extension === 'docx') {
+            return self::read_head($path, 4) === "PK\x03\x04" && self::docx_has_document_part($path);
+        }
+
+        return false;
+    }
+
     public static function prepare_storage()
     {
         $directory = self::storage_directory();
@@ -90,28 +147,11 @@ class BPF_File_Storage
             return new WP_Error('bpf_file_extension', __('This file extension is not allowed.', 'bakpak-forms'));
         }
 
-        $mime_type = wp_check_filetype_and_ext(
-            $file['tmp_name'],
-            $original_name,
-            $allowed_mimes
-        );
-
-        if (empty($mime_type['type']) || $mime_type['type'] !== $allowed_mimes[$extension]) {
+        if (!isset($allowed_mimes[$extension])) {
             return new WP_Error('bpf_file_type', __('The uploaded file type is not valid.', 'bakpak-forms'));
         }
 
-        if (!function_exists('finfo_open')) {
-            return new WP_Error('bpf_file_validation', __('File type validation is unavailable on this server.', 'bakpak-forms'));
-        }
-
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $detected_mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : false;
-
-        if ($finfo) {
-            finfo_close($finfo);
-        }
-
-        if ($detected_mime !== $allowed_mimes[$extension]) {
+        if (!self::content_matches_extension($file['tmp_name'], $extension, $allowed_mimes[$extension])) {
             return new WP_Error('bpf_file_mime', __('The uploaded file content does not match its extension.', 'bakpak-forms'));
         }
 
