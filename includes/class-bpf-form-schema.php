@@ -173,6 +173,16 @@ class BPF_Form_Schema
             ? $settings['rich_text']
             : array();
 
+            $purchase = isset($settings['purchase']) && is_array($settings['purchase'])
+            ? $settings['purchase']
+            : array();
+            
+            $purchase_enabled = !empty($purchase['enabled']);
+            $purchase_price = isset($purchase['price']) && is_numeric($purchase['price'])
+            ? (float) $purchase['price']
+            : '';
+
+
         $title_html = self::sanitize_rich_text(
             isset($rich_text['title']) ? $rich_text['title'] : ''
         );
@@ -283,7 +293,11 @@ class BPF_Form_Schema
                 'rich_text' => array(
                     'title' => $title_html,
                     'description' => $description_html,
-                ),
+                    ),
+                    'purchase' => array(
+                        'enabled' => $purchase_enabled,
+                        'price' => $purchase_price,
+                    ),
             ),
             'sections' => $normalized_sections,
         );

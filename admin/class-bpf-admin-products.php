@@ -18,19 +18,6 @@ class BPF_Admin_Products
         return $wpdb->prefix . 'bpf_products';
     }
 
-    public static function get_all($include_inactive = true)
-    {
-        global $wpdb;
-        $where = $include_inactive ? '' : "WHERE status = 'active'";
-        return $wpdb->get_results("SELECT * FROM " . self::table() . " {$where} ORDER BY created_at DESC");
-    }
-
-    public static function get($id)
-    {
-        global $wpdb;
-        return $wpdb->get_row($wpdb->prepare("SELECT * FROM " . self::table() . " WHERE id = %d", absint($id)));
-    }
-
     public static function render_page()
     {
         if (!current_user_can('manage_options')) {
@@ -38,8 +25,8 @@ class BPF_Admin_Products
         }
 
         $edit_id = isset($_GET['edit']) ? absint($_GET['edit']) : 0;
-        $editing = $edit_id ? self::get($edit_id) : null;
-        $products = self::get_all();
+        $editing = $edit_id ? BPF_Product_Repository::get($edit_id) : null;
+        $products = BPF_Product_Repository::get_all();
         ?>
         <div class="wrap">
             <h1 class="wp-heading-inline">Productos</h1>
