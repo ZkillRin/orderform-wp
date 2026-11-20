@@ -14,6 +14,7 @@ class BPF_Admin
 
         BPF_Admin_Forms::register_hooks();
         BPF_Admin_Editor::register_hooks();
+        BPF_Admin_Products::register_hooks();
     }
 
     public static function register_menu()
@@ -26,6 +27,15 @@ class BPF_Admin
             array('BPF_Admin_Forms', 'render_page'),
             'dashicons-feedback',
             25
+        );
+
+        add_submenu_page(
+            'bakpak-forms',
+            __('Productos', 'bakpak-forms'),
+            __('Productos', 'bakpak-forms'),
+            'manage_options',
+            'bpf-products',
+            array('BPF_Admin_Products', 'render_page')
         );
     }
 
