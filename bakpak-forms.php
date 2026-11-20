@@ -22,6 +22,8 @@ require_once BPF_PLUGIN_DIR . 'includes/class-bpf-database.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-activator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-deactivator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-repository.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-order-repository.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-product-repository.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-schema.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-file-storage.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-forms.php';

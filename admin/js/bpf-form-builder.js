@@ -6,11 +6,24 @@
     const schemaSource = document.getElementById('bpf-schema-source');
     const list = document.getElementById('bpf-builder-canvas');
     const titleEditor = document.getElementById('bpf-form-title');
+    const purchaseEnabled = document.getElementById('bpf-purchase-enabled');
+    const purchaseFields = document.getElementById('bpf-purchase-fields');
+    const tripPrice = document.getElementById('bpf-trip-price');
     const descriptionEditor = document.getElementById('bpf-form-description');
 
-    if (!root || !form || !schemaSource || !list || !titleEditor || !descriptionEditor) {
-        return;
-    }
+    if (
+    !root ||
+    !form ||
+    !schemaSource ||
+    !list ||
+    !titleEditor ||
+    !descriptionEditor ||
+    !purchaseEnabled ||
+    !purchaseFields ||
+    !tripPrice
+) {
+    return;
+}
 
     let schema;
 
@@ -275,6 +288,19 @@
     schema.sections = Array.isArray(schema.sections) ? schema.sections : [];
     schema.settings = schema.settings || {};
     schema.settings.rich_text = schema.settings.rich_text || {};
+    schema.settings.purchase = (
+    schema.settings.purchase &&
+    typeof schema.settings.purchase === 'object'
+)
+    ? schema.settings.purchase
+    : {
+        enabled: false,
+        price: '',
+    };
+
+    purchaseEnabled.checked = Boolean(schema.settings.purchase.enabled);
+    tripPrice.value = schema.settings.purchase.price ?? '';
+    purchaseFields.hidden = !purchaseEnabled.checked;
 
     const questions = schema.sections.flatMap((section) =>
         Array.isArray(section.questions) ? section.questions : []
@@ -1232,10 +1258,14 @@
     const saveState = document.getElementById('bpf-save-state');
 
     const snapshot = () => JSON.stringify({
-        title: cleanRichText(titleEditor.innerHTML),
-        description: cleanRichText(descriptionEditor.innerHTML),
-        questions,
-    });
+    title: cleanRichText(titleEditor.innerHTML),
+    description: cleanRichText(descriptionEditor.innerHTML),
+    questions,
+    purchase: {
+        enabled: purchaseEnabled.checked,
+        price: tripPrice.value,
+    },
+});
 
     const updateHistoryButtons = () => {
         if (undoButton) {
@@ -1448,6 +1478,10 @@
                 title: cleanRichText(titleEditor.innerHTML),
                 description: cleanRichText(descriptionEditor.innerHTML),
             },
+            purchase: {
+    enabled: purchaseEnabled.checked,
+    price: tripPrice.value,
+},
         },
         sections: questions.length
             ? [{
@@ -1700,21 +1734,27 @@
     };
 
     const restore = (serialized) => {
-        const data = JSON.parse(serialized);
+    const data = JSON.parse(serialized);
 
-        titleEditor.innerHTML = data.title;
-        descriptionEditor.innerHTML = data.description;
-        questions.splice(0, questions.length, ...data.questions);
+    titleEditor.innerHTML = data.title;
+    descriptionEditor.innerHTML = data.description;
+    questions.splice(0, questions.length, ...data.questions);
 
-        if (!findQuestion(selectedId)) {
-            selectedId = null;
-        }
+    const purchase = data.purchase || {};
 
-        hideImageToolbar();
-        render();
-        markChanged();
-        updateHistoryButtons();
-    };
+    purchaseEnabled.checked = Boolean(purchase.enabled);
+    tripPrice.value = purchase.price ?? '';
+    purchaseFields.hidden = !purchaseEnabled.checked;
+
+    if (!findQuestion(selectedId)) {
+        selectedId = null;
+    }
+
+    hideImageToolbar();
+    render();
+    markChanged();
+    updateHistoryButtons();
+};
 
     const selectQuestion = (id) => {
         if (selectedId === id) {
@@ -2477,6 +2517,15 @@
         multiline: true,
         onChange: markChanged,
     });
+
+    purchaseEnabled.addEventListener('change', () => {
+    purchaseFields.hidden = !purchaseEnabled.checked;
+    markChanged();
+});
+
+tripPrice.addEventListener('input', () => {
+    markChanged();
+});
 
     const buildPreviewHtml = () => {
         const titleHtml = cleanRichText(titleEditor.innerHTML);

@@ -226,6 +226,78 @@ $schema_json = wp_json_encode(
             </div>
 
             <div id="bpf-builder-canvas" class="bpf-canvas"></div>
+            
+            
+<?php
+$purchase_settings = isset($schema['settings']['purchase']) && is_array($schema['settings']['purchase'])
+    ? $schema['settings']['purchase']
+    : array();
+
+$purchase_enabled = !empty($purchase_settings['enabled']);
+$trip_price = isset($purchase_settings['price'])
+    ? $purchase_settings['price']
+    : '';
+?>
+
+<section class="bpf-purchase-settings" id="bpf-purchase-settings">
+
+    <div class="bpf-purchase-header">
+        <div>
+            <h3 class="bpf-purchase-title">
+                <?php esc_html_e('Configuración de compra', 'bakpak-forms'); ?>
+            </h3>
+
+            <p class="bpf-purchase-description">
+                <?php esc_html_e('Configura el precio de inscripción y habilita el carrito para este formulario.', 'bakpak-forms'); ?>
+            </p>
+        </div>
+
+        <label class="bpf-switch">
+            <input
+                type="checkbox"
+                id="bpf-purchase-enabled"
+                <?php checked($purchase_enabled); ?>
+            >
+            <span class="bpf-switch-track"></span>
+            <span class="bpf-switch-text">
+                <?php esc_html_e('Habilitar compras', 'bakpak-forms'); ?>
+            </span>
+        </label>
+    </div>
+
+    <div
+        class="bpf-purchase-fields"
+        id="bpf-purchase-fields"
+        <?php echo $purchase_enabled ? '' : 'hidden'; ?>
+    >
+
+        <div class="bpf-field bpf-purchase-price">
+            <label class="bpf-field-label" for="bpf-trip-price">
+                <?php esc_html_e('Precio del viaje (MXN)', 'bakpak-forms'); ?>
+            </label>
+
+            <input
+                type="number"
+                id="bpf-trip-price"
+                min="0.01"
+                step="0.01"
+                placeholder="Ej. 1500.00"
+                value="<?php echo esc_attr($trip_price); ?>"
+            >
+
+            <span class="bpf-field-hint">
+                <?php esc_html_e('Precio fijo de inscripción para este formulario.', 'bakpak-forms'); ?>
+            </span>
+        </div>
+
+    </div>
+
+    <p class="bpf-purchase-note">
+        <?php esc_html_e('El precio de inscripción será obligatorio y se sumará a los productos adicionales que seleccione el participante.', 'bakpak-forms'); ?>
+    </p>
+
+</section>
+
 
             <noscript>
                 <p class="bpf-cover">

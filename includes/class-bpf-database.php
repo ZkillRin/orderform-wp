@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) {
 
 class BPF_Database
 {
-    const SCHEMA_VERSION = '1.3.0';
+    const SCHEMA_VERSION = '1.4.0';
 
     public static function install()
     {
@@ -20,6 +20,8 @@ class BPF_Database
         $submissions_table = $wpdb->prefix . 'bpf_submissions';
         $files_table = $wpdb->prefix . 'bpf_submission_files';
         $products_table = $wpdb->prefix . 'bpf_products';
+        $orders_table = $wpdb->prefix . 'bpf_orders';
+        $order_items_table = $wpdb->prefix . 'bpf_order_items';
 
         $sql_forms = "CREATE TABLE {$forms_table} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -77,10 +79,52 @@ class BPF_Database
             KEY status (status)
         ) {$charset_collate};"; 
 
+        $sql_orders = "CREATE TABLE {$orders_table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            order_number varchar(50) NOT NULL,
+            form_id bigint(20) unsigned NOT NULL,
+            submission_id bigint(20) unsigned NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            currency varchar(10) NOT NULL DEFAULT 'MXN',
+            subtotal decimal(10,2) NOT NULL DEFAULT 0.00,
+            total decimal(10,2) NOT NULL DEFAULT 0.00,
+            payment_provider varchar(30) NOT NULL DEFAULT 'mercado_pago',
+            payment_id varchar(100) NULL,
+            payment_status varchar(30) NULL,
+            checkout_url text NULL,
+            created_at datetime NOT NULL,
+            paid_at datetime NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY order_number (order_number),
+            KEY form_id (form_id),
+            KEY submission_id (submission_id),
+            KEY status (status),
+            KEY payment_id (payment_id)
+        ) {$charset_collate};";
+
+        $sql_order_items = "CREATE TABLE {$order_items_table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            order_id bigint(20) unsigned NOT NULL,
+            item_type varchar(20) NOT NULL,
+            product_id bigint(20) unsigned NULL,
+            item_name varchar(190) NOT NULL,
+            unit_price decimal(10,2) NOT NULL DEFAULT 0.00,
+            quantity int(10) unsigned NOT NULL DEFAULT 1,
+            line_total decimal(10,2) NOT NULL DEFAULT 0.00,
+            created_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            KEY order_id (order_id),
+            KEY product_id (product_id),
+            KEY item_type (item_type)
+        ) {$charset_collate};";
+
         dbDelta($sql_forms);
         dbDelta($sql_submissions);
         dbDelta($sql_files);
         dbDelta($sql_products);
+        dbDelta($sql_orders);
+        dbDelta($sql_order_items);
 
         update_option('bpf_db_version', self::SCHEMA_VERSION);
     }
