@@ -56,6 +56,14 @@ class BPF_Public
             self::render_not_found();
         }
 
+        $products = array();
+
+        $purchase_enabled = !empty($schema['settings']['purchase']['enabled']);
+
+        if ($purchase_enabled) {
+        $products = BPF_Product_Repository::get_all(false);
+        }
+
         self::enqueue_assets();
 
         nocache_headers();

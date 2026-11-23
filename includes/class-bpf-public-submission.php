@@ -65,14 +65,95 @@ class BPF_Public_Submission
             self::fail($responses->get_error_message(), $is_ajax, 422);
         }
 
+                // Validar productos adicionales del carrito.
+        $cart_items = array();
+
+        $purchase_enabled = !empty($schema['settings']['purchase']['enabled']);
+
+        if ($purchase_enabled) {
+
+            $selected_products = isset($_POST['selected_products'])
+                && is_array($_POST['selected_products'])
+                    ? wp_unslash($_POST['selected_products'])
+                    : array();
+
+            $product_quantities = isset($_POST['product_quantities'])
+                && is_array($_POST['product_quantities'])
+                    ? wp_unslash($_POST['product_quantities'])
+                    : array();
+
+            $selected_items = array();
+
+            foreach ($selected_products as $product_id_raw) {
+
+                if (
+                    !is_scalar($product_id_raw) ||
+                    !preg_match('/^[1-9]\d*$/', (string) $product_id_raw)
+                ) {
+                    self::fail(
+                        __('One of the selected products is invalid.', 'bakpak-forms'),
+                        $is_ajax,
+                        422
+                    );
+                }
+
+                $product_id = absint($product_id_raw);
+
+                if (isset($selected_items[$product_id])) {
+                    self::fail(
+                        __('A product was selected more than once.', 'bakpak-forms'),
+                        $is_ajax,
+                        422
+                    );
+                }
+
+                $quantity_raw = isset($product_quantities[$product_id])
+                    ? $product_quantities[$product_id]
+                    : '';
+
+                if (
+                    !is_scalar($quantity_raw) ||
+                    !preg_match('/^[1-9]\d*$/', (string) $quantity_raw)
+                ) {
+                    self::fail(
+                        __('Please enter a valid product quantity.', 'bakpak-forms'),
+                        $is_ajax,
+                        422
+                    );
+                }
+
+                $selected_items[$product_id] = array(
+                    'product_id' => $product_id,
+                    'quantity' => absint($quantity_raw),
+                );
+            }
+
+            if (!empty($selected_items)) {
+
+                $cart_items = BPF_Product_Repository::validate_cart_items(
+                    array_values($selected_items)
+                );
+
+                if (is_wp_error($cart_items)) {
+                    self::fail(
+                        $cart_items->get_error_message(),
+                        $is_ajax,
+                        422
+                    );
+                }
+            }
+        }
+
         $file_fingerprint = self::file_fingerprint($schema);
 
         $fingerprint = 'bpf_dup_' . md5(
-            $form_id . '|' .
-            wp_json_encode($responses) . '|' .
-            wp_json_encode($file_fingerprint) . '|' .
-            self::client_ip()
-        );
+    $form_id . '|' .
+    wp_json_encode($responses) . '|' .
+    wp_json_encode($file_fingerprint) . '|' .
+    wp_json_encode($cart_items) . '|' .
+    self::client_ip()
+);
+       
 
         if (get_transient($fingerprint)) {
             self::succeed($form, $is_ajax);
@@ -138,6 +219,69 @@ class BPF_Public_Submission
 
                 self::fail(
                     __('The uploaded file could not be saved.', 'bakpak-forms'),
+                    $is_ajax,
+                    500
+                );
+            }
+        }
+
+                // Crear orden pendiente cuando la compra está habilitada.
+        if ($purchase_enabled) {
+
+            $order_items = array();
+
+            // Concepto obligatorio: inscripción.
+            $registration_price = (float) $schema['settings']['purchase']['price'];
+
+            $order_items[] = array(
+                'item_type' => 'registration',
+                'product_id' => null,
+                'item_name' => 'Inscripción',
+                'unit_price' => number_format($registration_price, 2, '.', ''),
+                'quantity' => 1,
+                'line_total' => number_format($registration_price, 2, '.', ''),
+            );
+
+            $subtotal_cents = (int) round($registration_price * 100);
+
+            // Conceptos opcionales: productos adicionales.
+            foreach ($cart_items as $item) {
+
+                $unit_price = (float) $item['unit_price'];
+                $quantity = absint($item['quantity']);
+
+                $line_total_cents = (int) round($unit_price * 100) * $quantity;
+
+                $order_items[] = array(
+                    'item_type' => 'product',
+                    'product_id' => absint($item['product_id']),
+                    'item_name' => sanitize_text_field($item['item_name']),
+                    'unit_price' => number_format($unit_price, 2, '.', ''),
+                    'quantity' => $quantity,
+                    'line_total' => number_format($line_total_cents / 100, 2, '.', ''),
+                );
+
+                $subtotal_cents += $line_total_cents;
+            }
+
+            $subtotal = number_format($subtotal_cents / 100, 2, '.', '');
+
+            $order_id = BPF_Order_Repository::create_order(
+                array(
+                    'order_number' => 'BPF-' . gmdate('YmdHis') . '-' . wp_rand(1000, 9999),
+                    'form_id' => $form_id,
+                    'submission_id' => $saved,
+                    'subtotal' => $subtotal,
+                    'total' => $subtotal,
+                ),
+                $order_items
+            );
+
+            if (!$order_id) {
+                self::cleanup_submission($saved, $stored_files);
+
+                self::fail(
+                    __('The order could not be created. Please try again.', 'bakpak-forms'),
                     $is_ajax,
                     500
                 );
