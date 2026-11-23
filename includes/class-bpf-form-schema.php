@@ -174,14 +174,47 @@ class BPF_Form_Schema
             : array();
 
             $purchase = isset($settings['purchase']) && is_array($settings['purchase'])
-            ? $settings['purchase']
-            : array();
-            
-            $purchase_enabled = !empty($purchase['enabled']);
-            $purchase_price = isset($purchase['price']) && is_numeric($purchase['price'])
-            ? (float) $purchase['price']
-            : '';
+    ? $settings['purchase']
+    : array();
 
+$purchase_enabled = !empty($purchase['enabled']);
+
+$purchase_price_raw = isset($purchase['price']) && is_scalar($purchase['price'])
+    ? trim((string) $purchase['price'])
+    : '';
+
+$purchase_price = '';
+
+if ($purchase_enabled) {
+    if (
+        $purchase_price_raw === '' ||
+        !preg_match('/^\d+(?:\.\d{1,2})?$/', $purchase_price_raw) ||
+        (float) $purchase_price_raw <= 0 ||
+        (float) $purchase_price_raw > 99999999.99
+    ) {
+        return new WP_Error(
+            'bpf_invalid_purchase_price',
+            __('The purchase price must be greater than zero and have no more than two decimal places.', 'bakpak-forms')
+        );
+    }
+
+    $purchase_price = number_format(
+        (float) $purchase_price_raw,
+        2,
+        '.',
+        ''
+    );
+} elseif (
+    $purchase_price_raw !== '' &&
+    preg_match('/^\d+(?:\.\d{1,2})?$/', $purchase_price_raw)
+) {
+    $purchase_price = number_format(
+        (float) $purchase_price_raw,
+        2,
+        '.',
+        ''
+    );
+}
 
         $title_html = self::sanitize_rich_text(
             isset($rich_text['title']) ? $rich_text['title'] : ''

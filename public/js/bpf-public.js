@@ -1,6 +1,27 @@
 (function () {
     'use strict';
 
+    var productsViewport = document.querySelector('.bpf-products-viewport');
+    var productsPrev = document.querySelector('.bpf-products-prev');
+    var productsNext = document.querySelector('.bpf-products-next');
+
+    if (productsViewport && productsPrev && productsNext) {
+
+        productsPrev.addEventListener('click', function () {
+            productsViewport.scrollBy({
+                left: -productsViewport.clientWidth * 0.8,
+                behavior: 'smooth'
+            });
+        });
+
+        productsNext.addEventListener('click', function () {
+            productsViewport.scrollBy({
+                left: productsViewport.clientWidth * 0.8,
+                behavior: 'smooth'
+            });
+        });
+    }
+
     var form = document.querySelector('.bpf-public-form');
 
     if (!form || !window.fetch || !window.FormData) {

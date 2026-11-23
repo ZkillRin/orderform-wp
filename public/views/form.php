@@ -36,7 +36,6 @@ $submission_status = isset($_GET['bpf_submission'])
 
 $question_number = 0;
 ?>
-
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
 <head>
@@ -270,46 +269,155 @@ $question_number = 0;
                                             <?php endforeach; ?>
                                         </select>
 
-                                    
-<?php elseif ($type === 'file_upload') : ?>
+                                    <?php elseif ($type === 'file_upload') : ?>
 
-    <?php
-    $allowed_extensions = isset($settings['allowed_extensions'])
-        && is_array($settings['allowed_extensions'])
-        ? $settings['allowed_extensions']
-        : array('jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx');
+                                        <?php
+                                        $allowed_extensions = isset($settings['allowed_extensions'])
+                                            && is_array($settings['allowed_extensions'])
+                                            ? $settings['allowed_extensions']
+                                            : array('jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx');
 
-    $accept = implode(
-        ',',
-        array_map(
-            function ($extension) {
-                return '.' . sanitize_key($extension);
-            },
-            $allowed_extensions
-        )
-    );
-    ?>
+                                        $accept = implode(
+                                            ',',
+                                            array_map(
+                                                function ($extension) {
+                                                    return '.' . sanitize_key($extension);
+                                                },
+                                                $allowed_extensions
+                                            )
+                                        );
+                                        ?>
 
-    <input
-        type="file"
-        id="<?php echo esc_attr($question_id); ?>"
-        name="bpf_files[<?php echo esc_attr($question_id); ?>]"
-        accept="<?php echo esc_attr($accept); ?>"
-        <?php echo $required ? 'required' : ''; ?>
-    >
+                                        <input
+                                            type="file"
+                                            id="<?php echo esc_attr($question_id); ?>"
+                                            name="bpf_files[<?php echo esc_attr($question_id); ?>]"
+                                            accept="<?php echo esc_attr($accept); ?>"
+                                            <?php echo $required ? 'required' : ''; ?>
+                                        >
 
-    <p class="bpf-preview-help">
-        <?php esc_html_e('Maximum file size: 10 MB. Allowed formats: JPG, PNG, WEBP, PDF, DOC and DOCX.', 'bakpak-forms'); ?>
-    </p>
+                                        <p class="bpf-preview-help">
+                                            <?php esc_html_e('Maximum file size: 10 MB. Allowed formats: JPG, PNG, WEBP, PDF, DOC and DOCX.', 'bakpak-forms'); ?>
+                                        </p>
 
-<?php endif; ?>
-
+                                    <?php endif; ?>
 
                                 </div>
                             </article>
 
                         <?php endforeach; ?>
                     <?php endforeach; ?>
+
+                    <?php if ($purchase_enabled && !empty($products)) : ?>
+
+                        <section class="bpf-public-products">
+
+                            <div class="bpf-products-heading">
+                                <div>
+                                    <span class="bpf-products-eyebrow">
+                                        <?php esc_html_e('EQUIPA TU EXPERIENCIA', 'bakpak-forms'); ?>
+                                    </span>
+
+                                    <h2>
+                                        <?php esc_html_e('Complementa tu inscripción', 'bakpak-forms'); ?>
+                                    </h2>
+
+                                    <p>
+                                        <?php esc_html_e('Agrega productos opcionales a tu inscripción.', 'bakpak-forms'); ?>
+                                    </p>
+                                </div>
+
+                                <div class="bpf-products-navigation">
+                                    <button type="button" class="bpf-products-prev" aria-label="Productos anteriores">
+                                        &#8592;
+                                    </button>
+
+                                    <button type="button" class="bpf-products-next" aria-label="Productos siguientes">
+                                        &#8594;
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="bpf-products-viewport">
+                                <div class="bpf-products-track">
+
+                                    <?php foreach ($products as $product) : ?>
+
+                                        <article class="bpf-product-card">
+
+                                            <div class="bpf-product-image-wrap">
+
+                                                <?php if (!empty($product->image_url)) : ?>
+                                                    <img
+                                                        class="bpf-product-image"
+                                                        src="<?php echo esc_url($product->image_url); ?>"
+                                                        alt="<?php echo esc_attr($product->name); ?>"
+                                                        loading="lazy"
+                                                    >
+                                                <?php endif; ?>
+
+                                            </div>
+
+                                            <div class="bpf-product-info">
+
+                                                <h3>
+                                                    <?php echo esc_html($product->name); ?>
+                                                </h3>
+
+                                                <?php if (!empty($product->description)) : ?>
+                                                    <p class="bpf-product-description">
+                                                        <?php echo esc_html($product->description); ?>
+                                                    </p>
+                                                <?php endif; ?>
+
+                                                <div class="bpf-product-price">
+                                                    <?php
+                                                    echo esc_html(
+                                                        '$' . number_format((float) $product->price, 2) . ' MXN'
+                                                    );
+                                                    ?>
+                                                </div>
+
+                                                <label class="bpf-product-select">
+
+                                                    <input
+                                                        type="checkbox"
+                                                        name="selected_products[]"
+                                                        value="<?php echo esc_attr($product->id); ?>"
+                                                    >
+
+                                                    <span>
+                                                        <?php esc_html_e('Agregar producto', 'bakpak-forms'); ?>
+                                                    </span>
+
+                                                </label>
+
+                                                <label class="bpf-product-quantity">
+                                                    <?php esc_html_e('Cantidad', 'bakpak-forms'); ?>
+
+                                                    <input
+                                                        type="number"
+                                                        name="product_quantities[<?php echo esc_attr($product->id); ?>]"
+                                                        value="1"
+                                                        min="1"
+                                                        <?php if ($product->stock !== null) : ?>
+                                                            max="<?php echo esc_attr((int) $product->stock); ?>"
+                                                        <?php endif; ?>
+                                                    >
+                                                </label>
+
+                                            </div>
+
+                                        </article>
+
+                                    <?php endforeach; ?>
+
+                                </div>
+                            </div>
+
+                        </section>
+
+                    <?php endif; ?>
 
                     <?php
                     $submit_label = isset($schema['settings']['submit_label'])
