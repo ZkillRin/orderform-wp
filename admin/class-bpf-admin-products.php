@@ -42,7 +42,7 @@ class BPF_Admin_Products
             <div style="display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:24px;align-items:start;margin-top:20px;">
                 <div class="card" style="max-width:none;padding:18px;">
                     <h2 style="margin-top:0"><?php echo $editing ? 'Editar producto' : 'Agregar producto'; ?></h2>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <form method="post" action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>">
                         <input type="hidden" name="action" value="bpf_save_product">
                         <input type="hidden" name="product_id" value="<?php echo $editing ? absint($editing->id) : 0; ?>">
                         <?php wp_nonce_field('bpf_save_product'); ?>
@@ -77,7 +77,7 @@ class BPF_Admin_Products
                                     <td><?php echo $product->stock === null ? 'Sin límite' : esc_html((string) $product->stock); ?></td>
                                     <td><?php echo $product->status === 'active' ? 'Activo' : 'Inactivo'; ?></td>
                                     <td><a href="<?php echo esc_url(add_query_arg(array('page' => 'bpf-products', 'edit' => absint($product->id)), admin_url('admin.php'))); ?>">Editar</a> |
-                                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline" onsubmit="return confirm('¿Eliminar este producto?')">
+                                        <form method="post" action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>" style="display:inline" onsubmit="return confirm('¿Eliminar este producto?')">
                                             <input type="hidden" name="action" value="bpf_delete_product"><input type="hidden" name="product_id" value="<?php echo absint($product->id); ?>">
                                             <?php wp_nonce_field('bpf_delete_product_' . absint($product->id)); ?>
                                             <button type="submit" class="button-link-delete">Eliminar</button>

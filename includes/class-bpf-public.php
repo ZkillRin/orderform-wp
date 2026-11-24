@@ -69,9 +69,49 @@ class BPF_Public
         nocache_headers();
 
         if (get_query_var('bpf_thanks')) {
-            require BPF_PLUGIN_DIR . 'public/views/thanks.php';
-            exit;
+    $order = null;
+
+    if ($purchase_enabled) {
+        $order_id_raw = isset($_GET['bpf_order_id'])
+    ? wp_unslash($_GET['bpf_order_id'])
+    : '';
+
+$token = isset($_GET['bpf_token'])
+    ? sanitize_text_field(wp_unslash($_GET['bpf_token']))
+    : '';
+
+        if (
+            !is_scalar($order_id_raw) ||
+            !preg_match('/^[1-9]\d*$/', (string) $order_id_raw) ||
+            !preg_match('/^[a-f0-9]{64}$/', $token)
+        ) {
+            self::render_not_found();
         }
+
+        $order_id = absint($order_id_raw);
+        $expected_token = hash_hmac(
+            'sha256',
+            $order_id . '|' . absint($form->id),
+            wp_salt('auth')
+        );
+
+        if (!hash_equals($expected_token, $token)) {
+            self::render_not_found();
+        }
+
+        $order = BPF_Order_Repository::get_by_id($order_id);
+
+        if (
+            !$order ||
+            absint($order->form_id) !== absint($form->id)
+        ) {
+            self::render_not_found();
+        }
+    }
+
+    require BPF_PLUGIN_DIR . 'public/views/thanks.php';
+    exit;
+}
 
         require BPF_PLUGIN_DIR . 'public/views/form.php';
         exit;

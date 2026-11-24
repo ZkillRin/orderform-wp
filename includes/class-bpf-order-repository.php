@@ -33,6 +33,29 @@ class BPF_Order_Repository
         );
     }
 
+
+public static function get_by_provider_order_id($provider_order_id)
+{
+    global $wpdb;
+
+    if (
+        !is_string($provider_order_id) ||
+        $provider_order_id === ''
+    ) {
+        return null;
+    }
+
+    return $wpdb->get_row(
+        $wpdb->prepare(
+            "SELECT * FROM " . self::table() . "
+            WHERE provider_order_id = %s
+            LIMIT 1",
+            sanitize_text_field($provider_order_id)
+        )
+    );
+}
+
+
     public static function get_items($order_id)
     {
         global $wpdb;
@@ -137,9 +160,100 @@ public static function create_order($order_data, $items)
     return $order_id;
 }
 
+
+public static function save_idempotency_key($order_id, $idempotency_key)
+{
+    global $wpdb;
+
+    if (
+        absint($order_id) < 1 ||
+        !is_string($idempotency_key) ||
+        $idempotency_key === '' ||
+        strlen($idempotency_key) > 100
+    ) {
+        return false;
+    }
+
+    return $wpdb->update(
+        self::table(),
+        array(
+            'idempotency_key' => sanitize_text_field($idempotency_key),
+            'updated_at' => current_time('mysql'),
+        ),
+        array(
+            'id' => absint($order_id),
+            'idempotency_key' => null,
+        ),
+        array('%s', '%s'),
+        array('%d', '%s')
+    );
+}
+
+
+public static function save_provider_order(
+    $order_id,
+    $provider_order_id,
+    $checkout_url,
+    $payment_status
+) {
+    global $wpdb;
+
+    if (
+        absint($order_id) < 1 ||
+        !is_string($provider_order_id) ||
+        $provider_order_id === '' ||
+        !is_string($checkout_url) ||
+        $checkout_url === ''
+    ) {
+        return false;
+    }
+
+    $checkout_url = esc_url_raw($checkout_url);
+    $parsed_url = wp_parse_url($checkout_url);
+
+    if (!is_array($parsed_url)) {
+        return false;
+    }
+
+    $host = isset($parsed_url['host'])
+        ? strtolower($parsed_url['host'])
+        : '';
+
+    $is_mercado_pago_url =
+        isset($parsed_url['scheme']) &&
+        strtolower($parsed_url['scheme']) === 'https' &&
+        (
+            $host === 'mercadopago.com.mx' ||
+            substr($host, -strlen('.mercadopago.com.mx')) === '.mercadopago.com.mx'
+        );
+
+    if (!$is_mercado_pago_url) {
+        return false;
+    }
+
+    return $wpdb->update(
+        self::table(),
+        array(
+            'provider_order_id' => sanitize_text_field($provider_order_id),
+            'checkout_url' => $checkout_url,
+            'payment_status' => sanitize_text_field($payment_status),
+            'updated_at' => current_time('mysql'),
+        ),
+        array('id' => absint($order_id)),
+        array('%s', '%s', '%s', '%s'),
+        array('%d')
+    );
+}
+
+
+
+
+
 public static function update_status($order_id, $status, $payment_id = null, $payment_status = null)
 {
     global $wpdb;
+
+    $order_id = absint($order_id);
 
     $allowed_statuses = array(
         'pending',
@@ -148,7 +262,21 @@ public static function update_status($order_id, $status, $payment_id = null, $pa
         'cancelled',
     );
 
-    if (!in_array($status, $allowed_statuses, true)) {
+    if (
+        $order_id < 1 ||
+        !in_array($status, $allowed_statuses, true)
+    ) {
+        return false;
+    }
+
+    $current_order = self::get_by_id($order_id);
+
+    if (!$current_order) {
+        return false;
+    }
+
+    // Never change an order that has already been paid.
+    if ($current_order->status === 'paid') {
         return false;
     }
 
@@ -177,9 +305,14 @@ public static function update_status($order_id, $status, $payment_id = null, $pa
     return $wpdb->update(
         self::table(),
         $data,
-        array('id' => absint($order_id)),
+        array(
+            'id' => $order_id,
+            'status' => $current_order->status,
+        ),
         $format,
-        array('%d')
+        array('%d', '%s')
     );
 }
+
+
 }

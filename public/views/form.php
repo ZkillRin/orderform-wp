@@ -81,7 +81,7 @@ $question_number = 0;
                 <form
                     class="bpf-public-form"
                     enctype="multipart/form-data"
-                    action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                  action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>"
                     method="post"
                     data-error-message="<?php echo esc_attr__('Your response could not be submitted. Please try again.', 'bakpak-forms'); ?>"
                 >
@@ -190,6 +190,17 @@ $question_number = 0;
                                             <?php echo $required ? 'required' : ''; ?>
                                             <?php echo $max_length ? 'maxlength="' . esc_attr($max_length) . '"' : ''; ?>
                                         >
+
+                                        <?php elseif ($type === 'email') : ?>
+
+    <input
+        type="email"
+        id="<?php echo esc_attr($question_id); ?>"
+        name="responses[<?php echo esc_attr($question_id); ?>]"
+        placeholder="<?php echo esc_attr($placeholder); ?>"
+        autocomplete="email"
+        <?php echo $required ? 'required' : ''; ?>
+    >
 
                                     <?php elseif ($type === 'paragraph') : ?>
 

@@ -65,13 +65,47 @@ class BPF_Public_Submission
             self::fail($responses->get_error_message(), $is_ajax, 422);
         }
 
-                // Validar productos adicionales del carrito.
         $cart_items = array();
 
         $purchase_enabled = !empty($schema['settings']['purchase']['enabled']);
 
-        if ($purchase_enabled) {
+        $payer_email = '';
 
+        if ($purchase_enabled) {
+            $email_question_ids = array();
+
+            foreach ($schema['sections'] as $section) {
+                foreach ($section['questions'] as $question) {
+                    if (isset($question['type']) && $question['type'] === 'email') {
+                        $email_question_ids[] = sanitize_html_class($question['id']);
+                    }
+                }
+            }
+
+            if (count($email_question_ids) !== 1) {
+                self::fail(
+                    __('The form must contain exactly one email field to accept payments.', 'bakpak-forms'),
+                    $is_ajax,
+                    422
+                );
+            }
+
+            $email_question_id = $email_question_ids[0];
+
+            $payer_email = isset($responses[$email_question_id])
+                ? $responses[$email_question_id]
+                : '';
+
+            if (!is_email($payer_email)) {
+                self::fail(
+                    __('Please provide a valid email address to continue with the payment.', 'bakpak-forms'),
+                    $is_ajax,
+                    422
+                );
+            }
+        }
+
+        if ($purchase_enabled) {
             $selected_products = isset($_POST['selected_products'])
                 && is_array($_POST['selected_products'])
                     ? wp_unslash($_POST['selected_products'])
@@ -85,7 +119,6 @@ class BPF_Public_Submission
             $selected_items = array();
 
             foreach ($selected_products as $product_id_raw) {
-
                 if (
                     !is_scalar($product_id_raw) ||
                     !preg_match('/^[1-9]\d*$/', (string) $product_id_raw)
@@ -129,7 +162,6 @@ class BPF_Public_Submission
             }
 
             if (!empty($selected_items)) {
-
                 $cart_items = BPF_Product_Repository::validate_cart_items(
                     array_values($selected_items)
                 );
@@ -147,16 +179,108 @@ class BPF_Public_Submission
         $file_fingerprint = self::file_fingerprint($schema);
 
         $fingerprint = 'bpf_dup_' . md5(
-    $form_id . '|' .
-    wp_json_encode($responses) . '|' .
-    wp_json_encode($file_fingerprint) . '|' .
-    wp_json_encode($cart_items) . '|' .
-    self::client_ip()
-);
-       
+            $form_id . '|' .
+            wp_json_encode($responses) . '|' .
+            wp_json_encode($file_fingerprint) . '|' .
+            wp_json_encode($cart_items) . '|' .
+            self::client_ip()
+        );
 
-        if (get_transient($fingerprint)) {
-            self::succeed($form, $is_ajax);
+        $existing_order_id = get_transient($fingerprint);
+
+        if ($existing_order_id) {
+            if (!$purchase_enabled) {
+                self::succeed($form, $is_ajax);
+            }
+
+            $existing_order = BPF_Order_Repository::get_by_id(
+                absint($existing_order_id)
+            );
+
+            if (!$existing_order) {
+                delete_transient($fingerprint);
+            } else {
+                if (!empty($existing_order->checkout_url)) {
+                    self::succeed(
+                        $form,
+                        $is_ajax,
+                        $existing_order->checkout_url
+                    );
+                }
+
+                $idempotency_key = !empty($existing_order->idempotency_key)
+                    ? $existing_order->idempotency_key
+                    : wp_generate_uuid4();
+
+                if (empty($existing_order->idempotency_key)) {
+                    $key_saved = BPF_Order_Repository::save_idempotency_key(
+                        $existing_order->id,
+                        $idempotency_key
+                    );
+
+                    if ($key_saved !== 1) {
+                        self::fail(
+                            __('The payment could not be initialized.', 'bakpak-forms'),
+                            $is_ajax,
+                            500
+                        );
+                    }
+                }
+
+                $existing_items = BPF_Order_Repository::get_items(
+                    $existing_order->id
+                );
+
+                if (empty($existing_items)) {
+                    self::fail(
+                        __('The order items could not be retrieved.', 'bakpak-forms'),
+                        $is_ajax,
+                        500
+                    );
+                }
+
+                $mp_result = BPF_Mercado_Pago::create_order(
+                    array(
+                        'order_number' => $existing_order->order_number,
+                        'total' => $existing_order->total,
+                        'form_slug' => $form->slug,
+                  'order_id' => absint($existing_order->id),
+'form_id' => absint($existing_order->form_id),
+                    ),
+                    $existing_items,
+                    $payer_email,
+                    $idempotency_key
+                );
+
+                if (is_wp_error($mp_result)) {
+                    self::fail(
+                        __('We could not connect to the payment service. Please try again.', 'bakpak-forms'),
+                        $is_ajax,
+                        500
+                    );
+                }
+
+                $provider_saved = BPF_Order_Repository::save_provider_order(
+                    $existing_order->id,
+                    $mp_result['provider_order_id'],
+                    $mp_result['checkout_url'],
+                    $mp_result['payment_status']
+                );
+
+                if ($provider_saved !== 1) {
+                    self::fail(
+                        __('The payment information could not be saved. Please contact support.', 'bakpak-forms'),
+                        $is_ajax,
+                        500
+                    );
+                }
+
+                self::succeed(
+                    $form,
+                    $is_ajax,
+                    $mp_result['checkout_url']
+                );
+            }
         }
 
         $saved = BPF_Form_Repository::insert_submission(
@@ -225,12 +349,9 @@ class BPF_Public_Submission
             }
         }
 
-                // Crear orden pendiente cuando la compra está habilitada.
         if ($purchase_enabled) {
-
             $order_items = array();
 
-            // Concepto obligatorio: inscripción.
             $registration_price = (float) $schema['settings']['purchase']['price'];
 
             $order_items[] = array(
@@ -244,9 +365,7 @@ class BPF_Public_Submission
 
             $subtotal_cents = (int) round($registration_price * 100);
 
-            // Conceptos opcionales: productos adicionales.
             foreach ($cart_items as $item) {
-
                 $unit_price = (float) $item['unit_price'];
                 $quantity = absint($item['quantity']);
 
@@ -288,9 +407,79 @@ class BPF_Public_Submission
             }
         }
 
-        set_transient($fingerprint, 1, 30);
+        if (!$purchase_enabled) {
+    set_transient($fingerprint, 1, 30);
+    self::succeed($form, $is_ajax);
+}
 
-        self::succeed($form, $is_ajax);
+$order = BPF_Order_Repository::get_by_id($order_id);
+
+if (!$order) {
+    self::fail(
+        __('The order could not be retrieved.', 'bakpak-forms'),
+        $is_ajax,
+        500
+    );
+}
+
+$idempotency_key = wp_generate_uuid4();
+
+$key_saved = BPF_Order_Repository::save_idempotency_key(
+    $order_id,
+    $idempotency_key
+);
+
+if ($key_saved !== 1) {
+    self::fail(
+        __('The payment could not be initialized.', 'bakpak-forms'),
+        $is_ajax,
+        500
+    );
+}
+
+set_transient($fingerprint, $order_id, 30);
+
+$mp_result = BPF_Mercado_Pago::create_order(
+    array(
+        'order_number' => $order->order_number,
+        'total' => $order->total,
+        'form_slug' => $form->slug,
+       'order_id' => absint($order->id),
+'form_id' => absint($order->form_id),
+    ),
+    $order_items,
+    $payer_email,
+    $idempotency_key
+);
+
+if (is_wp_error($mp_result)) {
+    self::fail(
+        __('We could not connect to the payment service. Please try again.', 'bakpak-forms'),
+        $is_ajax,
+        500
+    );
+}
+
+$provider_saved = BPF_Order_Repository::save_provider_order(
+    $order_id,
+    $mp_result['provider_order_id'],
+    $mp_result['checkout_url'],
+    $mp_result['payment_status']
+);
+
+if ($provider_saved !== 1) {
+    self::fail(
+        __('The payment was created, but its information could not be saved. Please contact support.', 'bakpak-forms'),
+        $is_ajax,
+        500
+    );
+}
+
+self::succeed(
+    $form,
+    $is_ajax,
+    $mp_result['checkout_url']
+);
     }
 
     private static function validate_responses($schema, $submitted)
@@ -430,6 +619,22 @@ class BPF_Public_Submission
 
                         $clean[$qid] = !empty($file) && $file['error'] === UPLOAD_ERR_OK;
                         break;
+
+                    case 'email':
+                        $value = is_string($raw)
+                            ? sanitize_email(trim($raw))
+                            : '';
+
+                        if ($required && $value === '') {
+                            return $missing;
+                        }
+
+                        if ($value !== '' && !is_email($value)) {
+                            return $invalid;
+                        }
+
+                        $clean[$qid] = $value;
+                        break;
                 }
             }
         }
@@ -549,17 +754,68 @@ class BPF_Public_Submission
         return home_url('/forms/' . $form->slug . '/thanks/');
     }
 
-    private static function succeed($form, $is_ajax)
-    {
-        $url = self::thanks_url($form);
 
-        if ($is_ajax) {
-            wp_send_json_success(array('redirect' => $url));
+
+private static function succeed($form, $is_ajax, $redirect_url = '')
+{
+    $is_external_redirect = false;
+
+    if ($redirect_url !== '') {
+        if (!is_string($redirect_url)) {
+            self::fail(
+                __('The payment provider returned an invalid checkout URL.', 'bakpak-forms'),
+                $is_ajax,
+                500
+            );
         }
 
-        wp_safe_redirect($url);
-        exit;
+        $redirect_url = esc_url_raw($redirect_url);
+        $parsed_url = wp_parse_url($redirect_url);
+
+        $host = isset($parsed_url['host'])
+            ? strtolower($parsed_url['host'])
+            : '';
+
+        $is_mercado_pago_url =
+            is_array($parsed_url) &&
+            isset($parsed_url['scheme']) &&
+            strtolower($parsed_url['scheme']) === 'https' &&
+            (
+                $host === 'mercadopago.com.mx' ||
+                substr($host, -strlen('.mercadopago.com.mx')) === '.mercadopago.com.mx'
+            );
+
+        if (!$is_mercado_pago_url) {
+            self::fail(
+                __('The payment provider returned an invalid checkout URL.', 'bakpak-forms'),
+                $is_ajax,
+                500
+            );
+        }
+
+        $is_external_redirect = true;
+    } else {
+        $redirect_url = self::thanks_url($form);
     }
+
+    if ($is_ajax) {
+        wp_send_json_success(
+            array(
+                'redirect' => $redirect_url,
+            )
+        );
+    }
+
+    if ($is_external_redirect) {
+        wp_redirect($redirect_url);
+    } else {
+        wp_safe_redirect($redirect_url);
+    }
+
+    exit;
+}
+
+
 
     private static function fail($message, $is_ajax, $status = 400)
     {

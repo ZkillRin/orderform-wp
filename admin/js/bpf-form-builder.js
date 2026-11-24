@@ -52,6 +52,7 @@
 
     const TYPES = {
         short_text: { name: 'Texto corto', hint: 'Una respuesta breve en una línea', icon: 'text' },
+         email: { name: 'Correo electrónico', hint: 'Solicitar una dirección de correo electrónico', icon: 'text' },
         paragraph: { name: 'Párrafo', hint: 'Una respuesta larga con varias líneas', icon: 'paragraph' },
         multiple_choice: { name: 'Opción múltiple', hint: 'Elegir una sola opción', icon: 'radio' },
         checkboxes: { name: 'Casillas de verificación', hint: 'Elegir una o varias opciones', icon: 'check' },
@@ -60,7 +61,7 @@
     };
 
     const CHOICE_TYPES = ['multiple_choice', 'checkboxes', 'dropdown'];
-    const TEXT_TYPES = ['short_text', 'paragraph'];
+    const TEXT_TYPES = ['short_text','email', 'paragraph'];
 
     const allowedSizes = ['bpf-text-xs', 'bpf-text-sm', 'bpf-text-md', 'bpf-text-lg', 'bpf-text-xl', 'bpf-text-2xl'];
 
@@ -328,6 +329,10 @@
         if (type === 'short_text') {
             question.settings = { placeholder: '', max_length: 255 };
         }
+
+        if (type === 'email') {
+    question.settings = { placeholder: '' };
+}
 
         if (type === 'paragraph') {
             question.settings = { placeholder: '', max_length: 5000 };
@@ -2547,14 +2552,16 @@ tripPrice.addEventListener('input', () => {
 
             let control = '';
 
-            if (question.type === 'short_text') {
-                control = `<input type="text" ${required} maxlength="${Number(settings.max_length) || 255}" placeholder="${escapeHtml(settings.placeholder || 'Escribe tu respuesta')}">`;
-            } else if (question.type === 'paragraph') {
-                control = `<textarea ${required} maxlength="${Number(settings.max_length) || 5000}" placeholder="${escapeHtml(settings.placeholder || 'Escribe tu respuesta')}"></textarea>`;
-            } else if (question.type === 'file_upload') {
-                const extensions = Array.isArray(settings.allowed_extensions)
-                    ? settings.allowed_extensions.map((extension) => `.${extension}`).join(',')
-                    : '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx';
+           if (question.type === 'short_text') {
+    control = `<input type="text" ${required} maxlength="${Number(settings.max_length) || 255}" placeholder="${escapeHtml(settings.placeholder || 'Escribe tu respuesta')}">`;
+} else if (question.type === 'email') {
+    control = `<input type="email" ${required} placeholder="${escapeHtml(settings.placeholder || 'correo@ejemplo.com')}">`;
+} else if (question.type === 'paragraph') {
+    control = `<textarea ${required} maxlength="${Number(settings.max_length) || 5000}" placeholder="${escapeHtml(settings.placeholder || 'Escribe tu respuesta')}"></textarea>`;
+} else if (question.type === 'file_upload') {
+    const extensions = Array.isArray(settings.allowed_extensions)
+        ? settings.allowed_extensions.map((extension) => `.${extension}`).join(',')
+        : '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx';
 
                 control = `<input type="file" ${required} accept="${escapeHtml(extensions)}"><p class="bpf-preview-help">Un archivo · Tamaño máximo: 10 MB</p>`;
             } else if (question.type === 'dropdown') {

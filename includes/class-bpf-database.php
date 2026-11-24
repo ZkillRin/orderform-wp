@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) {
 
 class BPF_Database
 {
-    const SCHEMA_VERSION = '1.4.0';
+    const SCHEMA_VERSION = '1.5.0';
 
     public static function install()
     {
@@ -89,6 +89,8 @@ class BPF_Database
             subtotal decimal(10,2) NOT NULL DEFAULT 0.00,
             total decimal(10,2) NOT NULL DEFAULT 0.00,
             payment_provider varchar(30) NOT NULL DEFAULT 'mercado_pago',
+            provider_order_id varchar(100) NULL,
+            idempotency_key varchar(100) NULL,
             payment_id varchar(100) NULL,
             payment_status varchar(30) NULL,
             checkout_url text NULL,
@@ -125,6 +127,43 @@ class BPF_Database
         dbDelta($sql_products);
         dbDelta($sql_orders);
         dbDelta($sql_order_items);
+
+                 $indexes = $wpdb->get_results(
+            "SHOW INDEX FROM {$orders_table}",
+            ARRAY_A
+        );
+
+        if ($wpdb->last_error) {
+            return;
+        }
+
+        $existing_indexes = array();
+
+        foreach ($indexes as $index) {
+            $existing_indexes[] = $index['Key_name'];
+        }
+
+        if (!in_array('provider_order_id', $existing_indexes, true)) {
+            $result = $wpdb->query(
+                "ALTER TABLE {$orders_table}
+                ADD UNIQUE KEY provider_order_id (provider_order_id)"
+            );
+
+            if ($result === false) {
+                return;
+            }
+        }
+
+        if (!in_array('idempotency_key', $existing_indexes, true)) {
+            $result = $wpdb->query(
+                "ALTER TABLE {$orders_table}
+                ADD UNIQUE KEY idempotency_key (idempotency_key)"
+            );
+
+            if ($result === false) {
+                return;
+            }
+        }
 
         update_option('bpf_db_version', self::SCHEMA_VERSION);
     }

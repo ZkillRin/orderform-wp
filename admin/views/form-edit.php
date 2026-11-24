@@ -26,7 +26,7 @@ $cancel_url = admin_url('admin.php?page=bakpak-forms');
 
     <form
         method="post"
-        action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+        action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>"
     >
         <input
             type="hidden"
