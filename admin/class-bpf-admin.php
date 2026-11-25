@@ -30,23 +30,39 @@ class BPF_Admin
         );
 
         add_submenu_page(
-            'bakpak-forms',
-            __('Productos', 'bakpak-forms'),
-            __('Productos', 'bakpak-forms'),
-            'manage_options',
-            'bpf-products',
-            array('BPF_Admin_Products', 'render_page')
-        );
+    'bakpak-forms',
+    __('Compras', 'bakpak-forms'),
+    __('Compras', 'bakpak-forms'),
+    'manage_options',
+    'bpf-orders',
+    array('BPF_Admin_Orders', 'render_page')
+);
     }
 
     public static function enqueue_assets($hook)
     {
-        if (
-            !isset($_GET['page']) ||
-            sanitize_key(wp_unslash($_GET['page'])) !== 'bakpak-forms'
-        ) {
-            return;
-        }
+        $page = isset($_GET['page'])
+    ? sanitize_key(wp_unslash($_GET['page']))
+    : '';
+
+if ($page === 'bpf-orders') {
+    $css_path = BPF_PLUGIN_DIR . 'admin/css/bpf-orders.css';
+
+    wp_enqueue_style(
+        'bpf-admin-orders',
+        BPF_PLUGIN_URL . 'admin/css/bpf-orders.css',
+        array(),
+        file_exists($css_path)
+            ? (string) filemtime($css_path)
+            : BPF_VERSION
+    );
+
+    return;
+}
+
+if ($page !== 'bakpak-forms') {
+    return;
+}
 
         wp_enqueue_style(
             'bpf-admin',

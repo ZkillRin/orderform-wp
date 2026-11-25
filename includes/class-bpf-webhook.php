@@ -39,6 +39,129 @@ class BPF_Webhook
         }
     }
 
+    private static function send_confirmation_email($local_order)
+{
+    $submission = BPF_Form_Repository::get_submission_by_id(
+        absint($local_order->submission_id)
+    );
+
+    $form = BPF_Form_Repository::get_by_id(
+        absint($local_order->form_id)
+    );
+
+    if (!$submission || !$form) {
+        return false;
+    }
+
+    $responses = json_decode($submission->response_data, true);
+
+    if (!is_array($responses)) {
+        return false;
+    }
+
+    $schema = BPF_Form_Schema::validate($form->form_schema);
+
+    if (is_wp_error($schema)) {
+        return false;
+    }
+
+    $recipient = '';
+
+    foreach ($schema['sections'] as $section) {
+        foreach ($section['questions'] as $question) {
+            if (
+                !isset($question['id'], $question['type']) ||
+                $question['type'] !== 'email'
+            ) {
+                continue;
+            }
+
+            $question_id = sanitize_html_class($question['id']);
+
+            $candidate = isset($responses[$question_id])
+                ? sanitize_email($responses[$question_id])
+                : '';
+
+            if (is_email($candidate)) {
+                $recipient = $candidate;
+                break 2;
+            }
+        }
+    }
+
+    if (!$recipient) {
+        return false;
+    }
+
+    $items = BPF_Order_Repository::get_items($local_order->id);
+
+    $items_html = '';
+
+    foreach ($items as $item) {
+        $items_html .= '<tr>
+            <td style="padding:10px;border-bottom:1px solid #eee;">'
+            . esc_html($item->item_name) .
+            '</td>
+            <td style="padding:10px;border-bottom:1px solid #eee;">'
+            . absint($item->quantity) .
+            '</td>
+            <td style="padding:10px;border-bottom:1px solid #eee;">$'
+            . number_format((float) $item->line_total, 2) .
+            ' MXN</td>
+        </tr>';
+    }
+
+    $order_number = esc_html($local_order->order_number);
+    $total = number_format((float) $local_order->total, 2);
+
+    $subject = 'Pago confirmado - ' . $local_order->order_number;
+
+    $message = '
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:30px auto;color:#333;">
+        <div style="background:#25400A;padding:25px;text-align:center;color:#fff;">
+            <h1 style="margin:0;">¡Pago confirmado!</h1>
+        </div>
+
+        <div style="padding:25px;">
+            <p>Tu pago se ha acreditado correctamente. Gracias por tu compra.</p>
+
+            <p><strong>Número de orden:</strong> ' . $order_number . '</p>
+
+            <h3>Detalle de tu compra</h3>
+
+            <table style="width:100%;border-collapse:collapse;">
+                <thead>
+                    <tr>
+                        <th align="left" style="padding:10px;">Producto</th>
+                        <th align="left" style="padding:10px;">Cantidad</th>
+                        <th align="left" style="padding:10px;">Total</th>
+                    </tr>
+                </thead>
+                <tbody>' . $items_html . '</tbody>
+            </table>
+
+            <h2 style="text-align:right;">Total: $' . $total . ' MXN</h2>
+
+            <p>Gracias por confiar en nosotros.</p>
+        </div>
+    </div>';
+
+    $headers = array(
+        'Content-Type: text/html; charset=UTF-8',
+    );
+
+    $sent = wp_mail($recipient, $subject, $message, $headers);
+
+    if (!$sent) {
+        error_log(
+            'BPF EMAIL: Could not send confirmation for order ID ' .
+            absint($local_order->id)
+        );
+    }
+
+    return (bool) $sent;
+}
+
     private static function process($request)
     {
         if (!defined('BPF_MP_WEBHOOK_SECRET') || !BPF_MP_WEBHOOK_SECRET) {
@@ -214,6 +337,15 @@ class BPF_Webhook
         if ($updated !== 1) {
             return self::error('bpf_webhook_order_update_failed', 'Could not update the local order.', 500);
         }
+
+        $email_sent = self::send_confirmation_email($local_order);
+
+if (!$email_sent) {
+    error_log(
+        'BPF WEBHOOK: Confirmation email failed for order ID ' .
+        absint($local_order->id)
+    );
+}
 
         return new WP_REST_Response(
             array(

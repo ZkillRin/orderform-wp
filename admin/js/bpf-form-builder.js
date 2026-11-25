@@ -2587,8 +2587,21 @@ tripPrice.addEventListener('input', () => {
             return `<article class="bpf-preview-question"><div class="bpf-preview-question-heading"><span>${labelHtml}</span>${requiredMark}</div>${description ? `<div class="bpf-preview-description">${description}</div>` : ''}<div class="bpf-preview-control">${control}</div></article>`;
         }).join('');
 
-        const savedSubmitLabel = (schema.settings && schema.settings.submit_label) || '';
-        const submitLabel = escapeHtml(!savedSubmitLabel || savedSubmitLabel === 'Submit response' ? 'Enviar respuesta' : savedSubmitLabel);
+        const purchaseSettings = schema.settings && schema.settings.purchase
+    ? schema.settings.purchase
+    : {};
+
+const purchaseEnabled = Boolean(purchaseSettings.enabled);
+
+const savedSubmitLabel = (schema.settings && schema.settings.submit_label) || '';
+
+const submitLabel = escapeHtml(
+    purchaseEnabled
+        ? 'Continuar al pago'
+        : (!savedSubmitLabel || savedSubmitLabel === 'Submit response'
+            ? 'Enviar respuesta'
+            : savedSubmitLabel)
+);
 
         return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(titleText)}</title><link rel="stylesheet" href="${escapeHtml(config.previewCss)}"></head><body class="bpf-preview-page"><main class="bpf-preview-container"><header class="bpf-preview-header"><h1>${titleHtml || escapeHtml(titleText)}</h1><div class="bpf-preview-header-description">${descriptionHtml}</div></header>${questionHtml}<button type="button" class="bpf-preview-submit">${submitLabel}</button></main></body></html>`;
     };

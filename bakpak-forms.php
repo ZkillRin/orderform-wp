@@ -67,7 +67,8 @@ if (is_admin()) {
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-editor.php';
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin.php';
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-products.php';
-
+    require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-orders.php';
+    
     add_action(
         'plugins_loaded',
         array('BPF_Admin', 'init')
