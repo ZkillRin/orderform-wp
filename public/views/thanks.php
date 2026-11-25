@@ -1,4 +1,3 @@
-
 <?php
 
 if (!defined('ABSPATH')) {
@@ -49,7 +48,22 @@ if (!empty($order) && !empty($order->id)) {
     }
 }
 
-$is_paid = !empty($order) && $order->status === 'paid';
+$has_order = !empty($order);
+$is_paid = $has_order && $order->status === 'paid';
+$is_failed = $has_order && $order->status === 'failed';
+$has_payment = $has_order && !empty($order->payment_id);
+$is_abandoned = $has_order && !$is_paid && !$is_failed && !$has_payment;
+$is_pending = $has_order && !$is_paid && !$is_failed && $has_payment;
+
+if ($is_paid) {
+    $status_label = 'PAGO CONFIRMADO';
+} elseif ($is_failed) {
+    $status_label = 'PAGO RECHAZADO';
+} elseif ($is_abandoned) {
+    $status_label = 'SIN PAGO';
+} else {
+    $status_label = 'PENDIENTE';
+}
 
 ?>
 <!DOCTYPE html>
@@ -85,7 +99,29 @@ $is_paid = !empty($order) && $order->status === 'paid';
                 </p>
             </header>
 
-        <?php elseif (!empty($order)) : ?>
+        <?php elseif ($is_failed) : ?>
+
+            <header class="bpf-thanks-hero">
+                <div class="bpf-thanks-icon">&#10007;</div>
+                <h1>Tu pago fue rechazado</h1>
+                <p>
+                    Mercado Pago no pudo procesar tu pago.
+                    Puedes volver al formulario e intentarlo de nuevo.
+                </p>
+            </header>
+
+        <?php elseif ($is_abandoned) : ?>
+
+            <header class="bpf-thanks-hero">
+                <div class="bpf-thanks-icon">&#10007;</div>
+                <h1>No completaste tu pago</h1>
+                <p>
+                    No se registró ningún pago para esta orden.
+                    Vuelve al formulario para intentarlo de nuevo.
+                </p>
+            </header>
+
+        <?php elseif ($is_pending) : ?>
 
             <header class="bpf-thanks-hero">
                 <div class="bpf-thanks-icon">&#9203;</div>
@@ -108,7 +144,7 @@ $is_paid = !empty($order) && $order->status === 'paid';
 
         <div class="bpf-thanks-content">
 
-            <?php if (!empty($order)) : ?>
+            <?php if ($has_order) : ?>
 
                 <div class="bpf-thanks-order">
                     <div>
@@ -119,11 +155,11 @@ $is_paid = !empty($order) && $order->status === 'paid';
                     </div>
 
                     <span class="bpf-thanks-status">
-                        <?php echo $is_paid ? 'PAGO CONFIRMADO' : 'PENDIENTE'; ?>
+                        <?php echo esc_html($status_label); ?>
                     </span>
                 </div>
 
-                <?php if ($buyer_email) : ?>
+                <?php if ($buyer_email && ($is_paid || $is_pending)) : ?>
                     <div class="bpf-thanks-email">
                         <strong>Confirmación por correo</strong>
                         <p>
@@ -192,7 +228,7 @@ $is_paid = !empty($order) && $order->status === 'paid';
                 class="bpf-thanks-button"
                 href="<?php echo esc_url(home_url('/forms/' . $form->slug . '/')); ?>"
             >
-                Volver al formulario
+                <?php echo ($is_abandoned || $is_failed) ? 'Intentar de nuevo' : 'Volver al formulario'; ?>
             </a>
 
         </div>

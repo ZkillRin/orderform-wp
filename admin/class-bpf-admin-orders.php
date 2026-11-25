@@ -1,4 +1,3 @@
-
 <?php
 
 if (!defined('ABSPATH')) {
@@ -71,6 +70,7 @@ class BPF_Admin_Orders
             'paid' => 'Pagado',
             'failed' => 'Fallido',
             'cancelled' => 'Cancelado',
+            'nopayment' => 'Sin pago',
         );
         ?>
 
@@ -131,12 +131,21 @@ class BPF_Admin_Orders
                                         $order->response_data
                                     );
 
-                                    $status = isset($status_labels[$order->status])
-                                        ? $status_labels[$order->status]
-                                        : ucfirst($order->status);
+                                    $status_key = $order->status;
+
+                                    if (
+                                        $order->status === 'pending' &&
+                                        empty($order->payment_id)
+                                    ) {
+                                        $status_key = 'nopayment';
+                                    }
+
+                                    $status = isset($status_labels[$status_key])
+                                        ? $status_labels[$status_key]
+                                        : ucfirst($status_key);
 
                                     $status_class = sanitize_html_class(
-                                        'bpf-order-' . $order->status
+                                        'bpf-order-' . $status_key
                                     );
                                     ?>
 

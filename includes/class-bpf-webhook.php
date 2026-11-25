@@ -443,7 +443,7 @@ if ($order_status === 'failed') {
 // Una orden creada sin transacción real no es una inscripción.
 if (
     $order_status !== 'processed' ||
-    $order_detail !== 'accredited'
+    empty($payments)
 ) {
     return new WP_REST_Response(
         array(
