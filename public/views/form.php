@@ -36,6 +36,14 @@ $purchase_price = isset($purchase_settings['price'])
     ? (float) $purchase_settings['price']
     : 0;
 
+$service_fee_config = ($purchase_enabled && class_exists('BPF_Public_Submission'))
+    ? BPF_Public_Submission::service_fee_config()
+    : null;
+
+$service_fee_estimate = $service_fee_config
+    ? BPF_Public_Submission::service_fee_for($purchase_price)
+    : 0;
+
 $sections = isset($schema['sections']) && is_array($schema['sections'])
     ? $schema['sections']
     : array();
@@ -91,7 +99,7 @@ $question_number = 0;
                 <form
                     class="bpf-public-form"
                     enctype="multipart/form-data"
-                  action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>"
+                    action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>"
                     method="post"
                     data-error-message="<?php echo esc_attr__('Your response could not be submitted. Please try again.', 'bakpak-forms'); ?>"
                 >
@@ -112,30 +120,55 @@ $question_number = 0;
 
                     <?php if ($purchase_enabled) : ?>
 
-    <section class="bpf-public-payment-notice">
+                        <section class="bpf-public-payment-notice">
 
-        <div class="bpf-public-payment-notice-content">
-            <strong>Esta inscripción requiere pago</strong>
+                            <div class="bpf-public-payment-notice-content">
+                                <strong>Esta inscripción requiere pago</strong>
 
-            <p>
-                Para completar tu inscripción deberás realizar
-                el pago correspondiente. Al continuar, serás
-                dirigido a Mercado Pago para finalizar tu compra.
-                Los productos adicionales que selecciones se
-                agregarán al importe.
-            </p>
+                                <p>
+                                    Para completar tu inscripción deberás realizar
+                                    el pago correspondiente. Al continuar, serás
+                                    dirigido a Mercado Pago para finalizar tu compra.
+                                    Los productos adicionales que selecciones se
+                                    agregarán al importe.
+                                </p>
 
-            <div class="bpf-public-payment-price">
-                Costo de inscripción:
-                <strong>
-                    $<?php echo esc_html(number_format_i18n($purchase_price, 2)); ?> MXN
-                </strong>
-            </div>
-        </div>
+                                <div class="bpf-public-payment-price">
+                                    Costo de inscripción:
+                                    <strong>
+                                        $<?php echo esc_html(number_format_i18n($purchase_price, 2)); ?> MXN
+                                    </strong>
+                                </div>
 
-    </section>
+                                <?php if ($service_fee_config && $service_fee_estimate > 0) : ?>
 
-<?php endif; ?>
+                                    <div class="bpf-public-payment-price">
+                                        Cargo por servicio:
+                                        <strong>
+                                            $<?php echo esc_html(number_format_i18n($service_fee_estimate, 2)); ?> MXN
+                                        </strong>
+                                    </div>
+
+                                    <div class="bpf-public-payment-price">
+                                        Total de la inscripción:
+                                        <strong>
+                                            $<?php echo esc_html(number_format_i18n($purchase_price + $service_fee_estimate, 2)); ?> MXN
+                                        </strong>
+                                    </div>
+
+                                    <p>
+                                        El cargo por servicio cubre la comisión de
+                                        Mercado Pago por procesar el pago de la
+                                        inscripción. Los productos adicionales no
+                                        llevan este cargo.
+                                    </p>
+
+                                <?php endif; ?>
+                            </div>
+
+                        </section>
+
+                    <?php endif; ?>
 
                     <?php foreach ($sections as $section) : ?>
                         <?php
@@ -228,16 +261,16 @@ $question_number = 0;
                                             <?php echo $max_length ? 'maxlength="' . esc_attr($max_length) . '"' : ''; ?>
                                         >
 
-                                        <?php elseif ($type === 'email') : ?>
+                                    <?php elseif ($type === 'email') : ?>
 
-    <input
-        type="email"
-        id="<?php echo esc_attr($question_id); ?>"
-        name="responses[<?php echo esc_attr($question_id); ?>]"
-        placeholder="<?php echo esc_attr($placeholder); ?>"
-        autocomplete="email"
-        <?php echo $required ? 'required' : ''; ?>
-    >
+                                        <input
+                                            type="email"
+                                            id="<?php echo esc_attr($question_id); ?>"
+                                            name="responses[<?php echo esc_attr($question_id); ?>]"
+                                            placeholder="<?php echo esc_attr($placeholder); ?>"
+                                            autocomplete="email"
+                                            <?php echo $required ? 'required' : ''; ?>
+                                        >
 
                                     <?php elseif ($type === 'paragraph') : ?>
 
@@ -469,16 +502,16 @@ $question_number = 0;
 
                     <?php
                     if ($purchase_enabled) {
-    $submit_label = 'Continuar al pago';
-} else {
-    $submit_label = isset($schema['settings']['submit_label'])
-        ? $schema['settings']['submit_label']
-        : 'Enviar respuesta';
+                        $submit_label = 'Continuar al pago';
+                    } else {
+                        $submit_label = isset($schema['settings']['submit_label'])
+                            ? $schema['settings']['submit_label']
+                            : 'Enviar respuesta';
 
-    if ($submit_label === 'Submit response') {
-        $submit_label = 'Enviar respuesta';
-    }
-}
+                        if ($submit_label === 'Submit response') {
+                            $submit_label = 'Enviar respuesta';
+                        }
+                    }
                     ?>
 
                     <div class="bpf-public-error bpf-public-feedback" role="alert" hidden></div>

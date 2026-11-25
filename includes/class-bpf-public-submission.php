@@ -12,6 +12,65 @@ class BPF_Public_Submission
         add_action('admin_post_bpf_submit_form', array(__CLASS__, 'handle'));
     }
 
+    public static function service_fee_config()
+    {
+        if (!defined('BPF_MP_FEE_PERCENT')) {
+            return null;
+        }
+
+        $percent = (float) BPF_MP_FEE_PERCENT;
+
+        $fixed = defined('BPF_MP_FEE_FIXED')
+            ? (float) BPF_MP_FEE_FIXED
+            : 0.0;
+
+        $iva = defined('BPF_MP_FEE_IVA')
+            ? (float) BPF_MP_FEE_IVA
+            : 16.0;
+
+        if (
+            $percent < 0 || $percent > 20 ||
+            $fixed < 0 || $fixed > 100 ||
+            $iva < 0 || $iva > 30 ||
+            ($percent <= 0 && $fixed <= 0)
+        ) {
+            return null;
+        }
+
+        return array(
+            'percent' => $percent,
+            'fixed' => $fixed,
+            'iva' => $iva,
+            'label' => 'Cargo por servicio',
+        );
+    }
+
+    private static function service_fee_cents($base_cents)
+    {
+        $config = self::service_fee_config();
+
+        if (!$config || $base_cents < 1) {
+            return 0;
+        }
+
+        $factor = 1 + ($config['iva'] / 100);
+        $denominator = 1 - (($config['percent'] / 100) * $factor);
+
+        if ($denominator <= 0) {
+            return 0;
+        }
+
+        $total = (($base_cents / 100) + ($config['fixed'] * $factor)) / $denominator;
+        $total_cents = (int) ceil(round($total * 100, 6));
+
+        return max(0, $total_cents - (int) $base_cents);
+    }
+
+    public static function service_fee_for($base_price)
+    {
+        return self::service_fee_cents((int) round((float) $base_price * 100)) / 100;
+    }
+
     public static function handle()
     {
         $is_ajax = !empty($_POST['bpf_ajax']);
@@ -244,8 +303,8 @@ class BPF_Public_Submission
                         'order_number' => $existing_order->order_number,
                         'total' => $existing_order->total,
                         'form_slug' => $form->slug,
-                  'order_id' => absint($existing_order->id),
-'form_id' => absint($existing_order->form_id),
+                        'order_id' => absint($existing_order->id),
+                        'form_id' => absint($existing_order->form_id),
                     ),
                     $existing_items,
                     $payer_email,
@@ -283,11 +342,11 @@ class BPF_Public_Submission
             }
         }
 
-       $saved = BPF_Form_Repository::insert_submission(
-    $form_id,
-    wp_json_encode($responses),
-    $purchase_enabled ? 'checkout_started' : 'received'
-);
+        $saved = BPF_Form_Repository::insert_submission(
+            $form_id,
+            wp_json_encode($responses),
+            $purchase_enabled ? 'checkout_started' : 'received'
+        );
 
         if (!$saved) {
             self::fail(
@@ -354,6 +413,7 @@ class BPF_Public_Submission
             $order_items = array();
 
             $registration_price = (float) $schema['settings']['purchase']['price'];
+            $registration_cents = (int) round($registration_price * 100);
 
             $order_items[] = array(
                 'item_type' => 'registration',
@@ -364,7 +424,7 @@ class BPF_Public_Submission
                 'line_total' => number_format($registration_price, 2, '.', ''),
             );
 
-            $subtotal_cents = (int) round($registration_price * 100);
+            $subtotal_cents = $registration_cents;
 
             foreach ($cart_items as $item) {
                 $unit_price = (float) $item['unit_price'];
@@ -386,13 +446,34 @@ class BPF_Public_Submission
 
             $subtotal = number_format($subtotal_cents / 100, 2, '.', '');
 
+            $total_cents = $subtotal_cents;
+            $fee_cents = self::service_fee_cents($registration_cents);
+
+            if ($fee_cents > 0) {
+                $fee_config = self::service_fee_config();
+                $fee_amount = number_format($fee_cents / 100, 2, '.', '');
+
+                $order_items[] = array(
+                    'item_type' => 'service_fee',
+                    'product_id' => null,
+                    'item_name' => $fee_config['label'],
+                    'unit_price' => $fee_amount,
+                    'quantity' => 1,
+                    'line_total' => $fee_amount,
+                );
+
+                $total_cents += $fee_cents;
+            }
+
+            $total = number_format($total_cents / 100, 2, '.', '');
+
             $order_id = BPF_Order_Repository::create_order(
                 array(
                     'order_number' => 'BPF-' . gmdate('YmdHis') . '-' . wp_rand(1000, 9999),
                     'form_id' => $form_id,
                     'submission_id' => $saved,
                     'subtotal' => $subtotal,
-                    'total' => $subtotal,
+                    'total' => $total,
                 ),
                 $order_items
             );
@@ -409,78 +490,78 @@ class BPF_Public_Submission
         }
 
         if (!$purchase_enabled) {
-    set_transient($fingerprint, 1, 30);
-    self::succeed($form, $is_ajax);
-}
+            set_transient($fingerprint, 1, 30);
+            self::succeed($form, $is_ajax);
+        }
 
-$order = BPF_Order_Repository::get_by_id($order_id);
+        $order = BPF_Order_Repository::get_by_id($order_id);
 
-if (!$order) {
-    self::fail(
-        __('The order could not be retrieved.', 'bakpak-forms'),
-        $is_ajax,
-        500
-    );
-}
+        if (!$order) {
+            self::fail(
+                __('The order could not be retrieved.', 'bakpak-forms'),
+                $is_ajax,
+                500
+            );
+        }
 
-$idempotency_key = wp_generate_uuid4();
+        $idempotency_key = wp_generate_uuid4();
 
-$key_saved = BPF_Order_Repository::save_idempotency_key(
-    $order_id,
-    $idempotency_key
-);
+        $key_saved = BPF_Order_Repository::save_idempotency_key(
+            $order_id,
+            $idempotency_key
+        );
 
-if ($key_saved !== 1) {
-    self::fail(
-        __('The payment could not be initialized.', 'bakpak-forms'),
-        $is_ajax,
-        500
-    );
-}
+        if ($key_saved !== 1) {
+            self::fail(
+                __('The payment could not be initialized.', 'bakpak-forms'),
+                $is_ajax,
+                500
+            );
+        }
 
-set_transient($fingerprint, $order_id, 30);
+        set_transient($fingerprint, $order_id, 30);
 
-$mp_result = BPF_Mercado_Pago::create_order(
-    array(
-        'order_number' => $order->order_number,
-        'total' => $order->total,
-        'form_slug' => $form->slug,
-       'order_id' => absint($order->id),
-'form_id' => absint($order->form_id),
-    ),
-    $order_items,
-    $payer_email,
-    $idempotency_key
-);
+        $mp_result = BPF_Mercado_Pago::create_order(
+            array(
+                'order_number' => $order->order_number,
+                'total' => $order->total,
+                'form_slug' => $form->slug,
+                'order_id' => absint($order->id),
+                'form_id' => absint($order->form_id),
+            ),
+            $order_items,
+            $payer_email,
+            $idempotency_key
+        );
 
-if (is_wp_error($mp_result)) {
-    self::fail(
-        __('We could not connect to the payment service. Please try again.', 'bakpak-forms'),
-        $is_ajax,
-        500
-    );
-}
+        if (is_wp_error($mp_result)) {
+            self::fail(
+                __('We could not connect to the payment service. Please try again.', 'bakpak-forms'),
+                $is_ajax,
+                500
+            );
+        }
 
-$provider_saved = BPF_Order_Repository::save_provider_order(
-    $order_id,
-    $mp_result['provider_order_id'],
-    $mp_result['checkout_url'],
-    $mp_result['payment_status']
-);
+        $provider_saved = BPF_Order_Repository::save_provider_order(
+            $order_id,
+            $mp_result['provider_order_id'],
+            $mp_result['checkout_url'],
+            $mp_result['payment_status']
+        );
 
-if ($provider_saved !== 1) {
-    self::fail(
-        __('The payment was created, but its information could not be saved. Please contact support.', 'bakpak-forms'),
-        $is_ajax,
-        500
-    );
-}
+        if ($provider_saved !== 1) {
+            self::fail(
+                __('The payment was created, but its information could not be saved. Please contact support.', 'bakpak-forms'),
+                $is_ajax,
+                500
+            );
+        }
 
-self::succeed(
-    $form,
-    $is_ajax,
-    $mp_result['checkout_url']
-);
+        self::succeed(
+            $form,
+            $is_ajax,
+            $mp_result['checkout_url']
+        );
     }
 
     private static function validate_responses($schema, $submitted)
@@ -755,68 +836,64 @@ self::succeed(
         return home_url('/forms/' . $form->slug . '/thanks/');
     }
 
+    private static function succeed($form, $is_ajax, $redirect_url = '')
+    {
+        $is_external_redirect = false;
 
+        if ($redirect_url !== '') {
+            if (!is_string($redirect_url)) {
+                self::fail(
+                    __('The payment provider returned an invalid checkout URL.', 'bakpak-forms'),
+                    $is_ajax,
+                    500
+                );
+            }
 
-private static function succeed($form, $is_ajax, $redirect_url = '')
-{
-    $is_external_redirect = false;
+            $redirect_url = esc_url_raw($redirect_url);
+            $parsed_url = wp_parse_url($redirect_url);
 
-    if ($redirect_url !== '') {
-        if (!is_string($redirect_url)) {
-            self::fail(
-                __('The payment provider returned an invalid checkout URL.', 'bakpak-forms'),
-                $is_ajax,
-                500
+            $host = isset($parsed_url['host'])
+                ? strtolower($parsed_url['host'])
+                : '';
+
+            $is_mercado_pago_url =
+                is_array($parsed_url) &&
+                isset($parsed_url['scheme']) &&
+                strtolower($parsed_url['scheme']) === 'https' &&
+                (
+                    $host === 'mercadopago.com.mx' ||
+                    substr($host, -strlen('.mercadopago.com.mx')) === '.mercadopago.com.mx'
+                );
+
+            if (!$is_mercado_pago_url) {
+                self::fail(
+                    __('The payment provider returned an invalid checkout URL.', 'bakpak-forms'),
+                    $is_ajax,
+                    500
+                );
+            }
+
+            $is_external_redirect = true;
+        } else {
+            $redirect_url = self::thanks_url($form);
+        }
+
+        if ($is_ajax) {
+            wp_send_json_success(
+                array(
+                    'redirect' => $redirect_url,
+                )
             );
         }
 
-        $redirect_url = esc_url_raw($redirect_url);
-        $parsed_url = wp_parse_url($redirect_url);
-
-        $host = isset($parsed_url['host'])
-            ? strtolower($parsed_url['host'])
-            : '';
-
-        $is_mercado_pago_url =
-            is_array($parsed_url) &&
-            isset($parsed_url['scheme']) &&
-            strtolower($parsed_url['scheme']) === 'https' &&
-            (
-                $host === 'mercadopago.com.mx' ||
-                substr($host, -strlen('.mercadopago.com.mx')) === '.mercadopago.com.mx'
-            );
-
-        if (!$is_mercado_pago_url) {
-            self::fail(
-                __('The payment provider returned an invalid checkout URL.', 'bakpak-forms'),
-                $is_ajax,
-                500
-            );
+        if ($is_external_redirect) {
+            wp_redirect($redirect_url);
+        } else {
+            wp_safe_redirect($redirect_url);
         }
 
-        $is_external_redirect = true;
-    } else {
-        $redirect_url = self::thanks_url($form);
+        exit;
     }
-
-    if ($is_ajax) {
-        wp_send_json_success(
-            array(
-                'redirect' => $redirect_url,
-            )
-        );
-    }
-
-    if ($is_external_redirect) {
-        wp_redirect($redirect_url);
-    } else {
-        wp_safe_redirect($redirect_url);
-    }
-
-    exit;
-}
-
-
 
     private static function fail($message, $is_ajax, $status = 400)
     {
