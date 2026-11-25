@@ -498,14 +498,29 @@ if (
             );
         }
 
-        $updated = BPF_Order_Repository::update_status(
-            $local_order->id,
-            'paid',
-            $accredited_payment_id,
-            'accredited'
-        );
+       $updated = BPF_Order_Repository::update_status(
+    $local_order->id,
+    'paid',
+    $accredited_payment_id,
+    'accredited'
+);
 
-        $submission_updated = BPF_Form_Repository::update_submission_status(
+if ($updated === false) {
+    global $wpdb;
+
+    error_log(
+        'BPF WEBHOOK: Order update failed: ' .
+        $wpdb->last_error
+    );
+
+    return self::error(
+        'bpf_webhook_order_update_failed',
+        'Could not update the paid order.',
+        500
+    );
+}
+
+$submission_updated = BPF_Form_Repository::update_submission_status(
     absint($local_order->submission_id),
     'paid'
 );
