@@ -24,6 +24,8 @@ require_once BPF_PLUGIN_DIR . 'includes/class-bpf-deactivator.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-repository.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-order-repository.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-product-repository.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-mercado-pago.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-webhook.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-form-schema.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-file-storage.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-forms.php';
@@ -55,12 +57,18 @@ add_action(
     array('BPF_Public_Submission', 'init')
 );
 
+add_action(
+    'plugins_loaded',
+    array('BPF_Webhook', 'init')
+);
+
 if (is_admin()) {
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-forms.php';
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-editor.php';
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin.php';
     require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-products.php';
-
+    require_once BPF_PLUGIN_DIR . 'admin/class-bpf-admin-orders.php';
+    
     add_action(
         'plugins_loaded',
         array('BPF_Admin', 'init')

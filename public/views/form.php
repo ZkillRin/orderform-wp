@@ -26,6 +26,16 @@ $description_content = $rich_description !== ''
 
 $is_closed = $form->status === 'closed';
 
+$purchase_settings = isset($schema['settings']['purchase'])
+    ? $schema['settings']['purchase']
+    : array();
+
+$purchase_enabled = !empty($purchase_settings['enabled']);
+
+$purchase_price = isset($purchase_settings['price'])
+    ? (float) $purchase_settings['price']
+    : 0;
+
 $sections = isset($schema['sections']) && is_array($schema['sections'])
     ? $schema['sections']
     : array();
@@ -81,7 +91,7 @@ $question_number = 0;
                 <form
                     class="bpf-public-form"
                     enctype="multipart/form-data"
-                    action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                  action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>"
                     method="post"
                     data-error-message="<?php echo esc_attr__('Your response could not be submitted. Please try again.', 'bakpak-forms'); ?>"
                 >
@@ -99,6 +109,33 @@ $question_number = 0;
                         autocomplete="off"
                         hidden
                     >
+
+                    <?php if ($purchase_enabled) : ?>
+
+    <section class="bpf-public-payment-notice">
+
+        <div class="bpf-public-payment-notice-content">
+            <strong>Esta inscripción requiere pago</strong>
+
+            <p>
+                Para completar tu inscripción deberás realizar
+                el pago correspondiente. Al continuar, serás
+                dirigido a Mercado Pago para finalizar tu compra.
+                Los productos adicionales que selecciones se
+                agregarán al importe.
+            </p>
+
+            <div class="bpf-public-payment-price">
+                Costo de inscripción:
+                <strong>
+                    $<?php echo esc_html(number_format_i18n($purchase_price, 2)); ?> MXN
+                </strong>
+            </div>
+        </div>
+
+    </section>
+
+<?php endif; ?>
 
                     <?php foreach ($sections as $section) : ?>
                         <?php
@@ -190,6 +227,17 @@ $question_number = 0;
                                             <?php echo $required ? 'required' : ''; ?>
                                             <?php echo $max_length ? 'maxlength="' . esc_attr($max_length) . '"' : ''; ?>
                                         >
+
+                                        <?php elseif ($type === 'email') : ?>
+
+    <input
+        type="email"
+        id="<?php echo esc_attr($question_id); ?>"
+        name="responses[<?php echo esc_attr($question_id); ?>]"
+        placeholder="<?php echo esc_attr($placeholder); ?>"
+        autocomplete="email"
+        <?php echo $required ? 'required' : ''; ?>
+    >
 
                                     <?php elseif ($type === 'paragraph') : ?>
 
@@ -420,9 +468,17 @@ $question_number = 0;
                     <?php endif; ?>
 
                     <?php
-                    $submit_label = isset($schema['settings']['submit_label'])
-                        ? $schema['settings']['submit_label']
-                        : __('Submit response', 'bakpak-forms');
+                    if ($purchase_enabled) {
+    $submit_label = 'Continuar al pago';
+} else {
+    $submit_label = isset($schema['settings']['submit_label'])
+        ? $schema['settings']['submit_label']
+        : 'Enviar respuesta';
+
+    if ($submit_label === 'Submit response') {
+        $submit_label = 'Enviar respuesta';
+    }
+}
                     ?>
 
                     <div class="bpf-public-error bpf-public-feedback" role="alert" hidden></div>

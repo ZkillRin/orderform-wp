@@ -63,7 +63,7 @@ $render_action = function ($action, $form_id, $label, $class = '', $confirm = ''
     ?>
     <form
         method="post"
-        action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+        action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>"
         class="bpf-menu-form"
         <?php if ($confirm !== '') : ?>
             onsubmit="return confirm('<?php echo esc_js($confirm); ?>');"

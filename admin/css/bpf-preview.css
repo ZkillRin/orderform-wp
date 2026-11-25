@@ -465,3 +465,132 @@
 .bpf-preview-header-description img.bpf-content-image {
     max-height: 420px;
 }
+
+/* Campo de correo electrónico */
+
+.bpf-preview-control input[type="email"] {
+    display: block;
+    width: 100%;
+    padding: 15px 18px;
+    font: inherit;
+    font-size: 1.05rem;
+    color: var(--bpf-ink);
+    background-color: var(--bpf-soft);
+    border: 2px solid transparent;
+    border-radius: var(--bpf-radius);
+    transition: background-color 0.15s ease,
+                border-color 0.15s ease,
+                box-shadow 0.15s ease;
+}
+
+.bpf-preview-control input[type="email"]:hover {
+    background-color: #dce4df;
+}
+
+.bpf-preview-control input[type="email"]:focus {
+    outline: none;
+    background-color: var(--bpf-field);
+    border-color: var(--bpf-spruce);
+    box-shadow: 0 0 0 4px rgba(242, 194, 48, 0.55);
+}
+
+.bpf-preview-control input[type="email"]:user-invalid {
+    border-color: var(--bpf-error);
+}
+
+
+/* ========================================
+   BAKPAK — AVISO DE INSCRIPCIÓN CON PAGO
+======================================== */
+
+.bpf-public-payment-notice {
+    position: relative;
+    max-width: 760px;
+    margin: 30px clamp(28px, 5vw, 72px);
+    padding: 25px 28px;
+    overflow: hidden;
+    background: #f7f8f2;
+    border: 1px solid var(--bpf-line);
+    border-left: 5px solid var(--bpf-marker);
+    border-radius: var(--bpf-radius);
+    box-shadow: 0 5px 18px rgba(21, 43, 38, .07);
+}
+
+.bpf-public-payment-notice-content::before {
+    display: inline-block;
+    margin-bottom: 13px;
+    padding: 6px 11px;
+    border-radius: 30px;
+    background: var(--bpf-marker);
+    color: var(--bpf-spruce-dark);
+    content: "PAGO REQUERIDO";
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+}
+
+.bpf-public-payment-notice-content > strong {
+    display: block;
+    margin-bottom: 9px;
+    color: var(--bpf-spruce-dark);
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.bpf-public-payment-notice-content > p {
+    margin: 0;
+    color: var(--bpf-muted);
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+/* Precio de inscripción */
+
+.bpf-public-payment-price {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 17px 19px;
+    background: #fff;
+    border: 1px solid var(--bpf-line);
+    border-radius: 10px;
+    color: var(--bpf-spruce);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.bpf-public-payment-price strong {
+    color: var(--bpf-spruce-dark);
+    font-size: 21px;
+    font-weight: 850;
+    letter-spacing: -.4px;
+}
+
+/* Mobile */
+
+@media (max-width: 960px) {
+    .bpf-public-payment-notice {
+        margin: 24px 20px;
+        padding: 21px 18px;
+    }
+}
+
+@media (max-width: 480px) {
+    .bpf-public-payment-notice-content > strong {
+        font-size: 18px;
+    }
+
+    .bpf-public-payment-price {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .bpf-public-payment-price strong {
+        font-size: 22px;
+    }
+}

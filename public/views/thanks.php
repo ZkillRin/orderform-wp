@@ -1,8 +1,56 @@
+
 <?php
 
 if (!defined('ABSPATH')) {
     exit;
 }
+
+$order_items = array();
+$buyer_email = '';
+
+if (!empty($order) && !empty($order->id)) {
+    $order_items = BPF_Order_Repository::get_items($order->id);
+
+    if (!empty($order->submission_id)) {
+        $submission = BPF_Form_Repository::get_submission_by_id(
+            absint($order->submission_id)
+        );
+
+        $responses = $submission
+            ? json_decode($submission->response_data, true)
+            : array();
+
+        $schema = BPF_Form_Schema::validate($form->form_schema);
+
+        if (
+            !is_wp_error($schema) &&
+            is_array($schema) &&
+            is_array($responses)
+        ) {
+            foreach ($schema['sections'] as $section) {
+                foreach ($section['questions'] as $question) {
+                    if (
+                        isset($question['id'], $question['type']) &&
+                        $question['type'] === 'email'
+                    ) {
+                        $qid = sanitize_html_class($question['id']);
+                        $candidate = isset($responses[$qid])
+                            ? sanitize_email($responses[$qid])
+                            : '';
+
+                        if (is_email($candidate)) {
+                            $buyer_email = $candidate;
+                            break 2;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+$is_paid = !empty($order) && $order->status === 'paid';
+
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -11,31 +59,152 @@ if (!defined('ABSPATH')) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?php echo esc_html($form->title); ?> | Bakpak Forms</title>
-    <?php wp_head(); ?>
+<?php wp_head(); ?>
+
+<link
+    rel="stylesheet"
+    href="<?php echo esc_url(plugins_url('../css/bpf-thanks.css', __FILE__)); ?>"
+>
+
 </head>
 
-<body class="bpf-preview-page">
-    <main class="bpf-preview-container">
+<body class="bpf-thanks-page">
 
-        <section class="bpf-public-content">
-            <div class="bpf-public-success" role="status">
-                <strong><?php esc_html_e('Thank you for your response!', 'bakpak-forms'); ?></strong>
-                <p><?php esc_html_e('Your information has been submitted successfully.', 'bakpak-forms'); ?></p>
-            </div>
+<main class="bpf-thanks-container">
 
-            <p>
-                <a href="<?php echo esc_url(home_url('/forms/' . $form->slug . '/')); ?>">
-                    <?php esc_html_e('Submit another response', 'bakpak-forms'); ?>
-                </a>
-            </p>
-        </section>
+    <section class="bpf-thanks-card">
 
-        <footer class="bpf-public-footer">
-            <?php esc_html_e('Powered by Bakpak Forms', 'bakpak-forms'); ?>
-        </footer>
+        <?php if ($is_paid) : ?>
 
-    </main>
+            <header class="bpf-thanks-hero">
+                <div class="bpf-thanks-icon">&#10003;</div>
+                <h1>¡Compra confirmada!</h1>
+                <p>
+                    Tu pago se acreditó correctamente.
+                    Gracias por comprar con Bakpak.
+                </p>
+            </header>
 
-    <?php wp_footer(); ?>
+        <?php elseif (!empty($order)) : ?>
+
+            <header class="bpf-thanks-hero">
+                <div class="bpf-thanks-icon">&#9203;</div>
+                <h1>Estamos confirmando tu pago</h1>
+                <p>
+                    Recibimos tu compra. Estamos esperando la
+                    confirmación de Mercado Pago.
+                </p>
+            </header>
+
+        <?php else : ?>
+
+            <header class="bpf-thanks-hero">
+                <div class="bpf-thanks-icon">&#10003;</div>
+                <h1>¡Gracias por tu respuesta!</h1>
+                <p>Tu información se recibió correctamente.</p>
+            </header>
+
+        <?php endif; ?>
+
+        <div class="bpf-thanks-content">
+
+            <?php if (!empty($order)) : ?>
+
+                <div class="bpf-thanks-order">
+                    <div>
+                        <span class="bpf-thanks-label">Número de orden</span>
+                        <strong>
+                            <?php echo esc_html($order->order_number); ?>
+                        </strong>
+                    </div>
+
+                    <span class="bpf-thanks-status">
+                        <?php echo $is_paid ? 'PAGO CONFIRMADO' : 'PENDIENTE'; ?>
+                    </span>
+                </div>
+
+                <?php if ($buyer_email) : ?>
+                    <div class="bpf-thanks-email">
+                        <strong>Confirmación por correo</strong>
+                        <p>
+                            Te enviaremos los detalles de tu compra
+                            y la confirmación de pago a:
+                        </p>
+                        <span class="bpf-thanks-email-address">
+                            <?php echo esc_html($buyer_email); ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!empty($order_items)) : ?>
+
+                    <h2 class="bpf-thanks-section-title">
+                        Resumen de tu compra
+                    </h2>
+
+                    <div class="bpf-thanks-table-wrap">
+                        <table class="bpf-thanks-table">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Cantidad</th>
+                                    <th>Precio</th>
+                                    <th>Importe</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                <?php foreach ($order_items as $item) : ?>
+                                    <tr>
+                                        <td>
+                                            <?php echo esc_html($item->item_name); ?>
+                                        </td>
+                                        <td>
+                                            <?php echo absint($item->quantity); ?>
+                                        </td>
+                                        <td>
+                                            $<?php echo esc_html(number_format_i18n((float) $item->unit_price, 2)); ?>
+                                        </td>
+                                        <td>
+                                            $<?php echo esc_html(number_format_i18n((float) $item->line_total, 2)); ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="bpf-thanks-total">
+                        <span>
+                            <?php echo $is_paid ? 'Total pagado' : 'Total de la compra'; ?>
+                        </span>
+                        <strong>
+                            $<?php echo esc_html(number_format_i18n((float) $order->total, 2)); ?>
+                            <?php echo esc_html($order->currency); ?>
+                        </strong>
+                    </div>
+
+                <?php endif; ?>
+
+            <?php endif; ?>
+
+            <a
+                class="bpf-thanks-button"
+                href="<?php echo esc_url(home_url('/forms/' . $form->slug . '/')); ?>"
+            >
+                Volver al formulario
+            </a>
+
+        </div>
+    </section>
+
+    <footer class="bpf-thanks-footer">
+        Powered by Bakpak Forms
+    </footer>
+
+</main>
+
+<?php wp_footer(); ?>
+
 </body>
 </html>

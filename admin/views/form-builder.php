@@ -86,7 +86,7 @@ $schema_json = wp_json_encode(
     <form
         id="bpf-builder-form"
         method="post"
-        action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+        action="<?php echo esc_url('/wp-admin/admin-post.php'); ?>"
     >
 
         <input type="hidden" name="action" value="bpf_save_schema">

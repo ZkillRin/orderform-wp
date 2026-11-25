@@ -86,6 +86,7 @@ class BPF_Form_Schema
     {
         return array(
             'short_text',
+            'email',
             'paragraph',
             'multiple_choice',
             'checkboxes',
@@ -451,6 +452,14 @@ if ($purchase_enabled) {
                 'max_length' => $max_length,
             );
         }
+
+        if ($type === 'email') {
+        return array(
+        'placeholder' => isset($settings['placeholder'])
+        ? sanitize_text_field($settings['placeholder'])
+            : '',
+            );
+            }
 
         if ($type === 'paragraph') {
             $max_length = isset($settings['max_length'])

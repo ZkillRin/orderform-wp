@@ -1,0 +1,189 @@
+body.bakpak-forms_page_bpf-orders {
+    --bk-primary: #25400A;
+    --bk-secondary: #5A7326;
+    --bk-beige: #DCD3CD;
+    --bk-brown: #C3AF9B;
+    --bk-cream: #EAEAC2;
+    --bk-text: #30382B;
+    --bk-muted: #777F70;
+}
+
+/* Page heading */
+
+body.bakpak-forms_page_bpf-orders .wrap {
+    margin-top: 24px;
+}
+
+body.bakpak-forms_page_bpf-orders .wrap h1.wp-heading-inline {
+    color: var(--bk-primary);
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -.5px;
+}
+
+body.bakpak-forms_page_bpf-orders .wrap > p {
+    color: var(--bk-muted);
+    font-size: 14px;
+}
+
+/* Main card */
+
+body.bakpak-forms_page_bpf-orders .wrap > .card {
+    box-sizing: border-box;
+    max-width: none;
+    padding: 24px !important;
+    margin-top: 24px;
+    border: 1px solid #e7e9e1;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(37, 64, 10, .05);
+}
+
+body.bakpak-forms_page_bpf-orders .card h2 {
+    margin-bottom: 22px;
+    color: var(--bk-primary);
+    font-size: 19px;
+    font-weight: 700;
+}
+
+/* Table container */
+
+body.bakpak-forms_page_bpf-orders .card > div {
+    max-width: 100%;
+}
+
+body.bakpak-forms_page_bpf-orders table.widefat {
+    border: 1px solid #e7e9e1;
+    border-radius: 8px;
+    border-spacing: 0;
+    border-collapse: separate;
+    overflow: hidden;
+    color: var(--bk-text);
+    font-size: 13px;
+}
+
+/* Table header */
+
+body.bakpak-forms_page_bpf-orders table.widefat thead th {
+    padding: 15px 12px;
+    border-bottom: 1px solid var(--bk-beige);
+    background: #F3F4EF;
+    color: var(--bk-primary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* Table body */
+
+body.bakpak-forms_page_bpf-orders table.widefat tbody td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #edeee9;
+    color: var(--bk-text);
+    vertical-align: middle;
+    line-height: 1.6;
+}
+
+body.bakpak-forms_page_bpf-orders table.widefat tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+body.bakpak-forms_page_bpf-orders table.widefat.striped > tbody > tr:nth-child(odd) td {
+    background: #FAFBF8;
+}
+
+body.bakpak-forms_page_bpf-orders table.widefat tbody tr:hover td {
+    background: #F1F4EB;
+}
+
+/* Order numbers */
+
+body.bakpak-forms_page_bpf-orders table.widefat td strong {
+    color: var(--bk-primary);
+    font-weight: 700;
+}
+
+body.bakpak-forms_page_bpf-orders table.widefat td small {
+    color: var(--bk-muted);
+    font-size: 11px;
+}
+
+/* Buyer email */
+
+body.bakpak-forms_page_bpf-orders table.widefat td a {
+    color: var(--bk-secondary);
+    text-decoration: none;
+}
+
+body.bakpak-forms_page_bpf-orders table.widefat td a:hover {
+    color: var(--bk-primary);
+    text-decoration: underline;
+}
+
+/* Purchase details */
+
+body.bakpak-forms_page_bpf-orders table.widefat td div {
+    color: var(--bk-text);
+}
+
+/* Payment status badges */
+
+body.bakpak-forms_page_bpf-orders table.widefat td span[class*="bpf-order-"] {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 30px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .4px;
+    white-space: nowrap;
+}
+
+body.bakpak-forms_page_bpf-orders .bpf-order-paid {
+    background: #E7F0DD;
+    color: #315B20;
+}
+
+body.bakpak-forms_page_bpf-orders .bpf-order-pending {
+    background: var(--bk-cream);
+    color: #665D25;
+}
+
+body.bakpak-forms_page_bpf-orders .bpf-order-failed,
+body.bakpak-forms_page_bpf-orders .bpf-order-cancelled {
+    background: #F5E6E2;
+    color: #963F32;
+}
+
+/* Results description */
+
+body.bakpak-forms_page_bpf-orders .card p.description {
+    margin-top: 18px;
+    color: var(--bk-muted);
+    font-size: 12px;
+}
+
+/* Empty state */
+
+body.bakpak-forms_page_bpf-orders .card > p:not(.description) {
+    padding: 25px;
+    border: 1px dashed var(--bk-beige);
+    border-radius: 8px;
+    background: #FAFBF8;
+    color: var(--bk-muted);
+    text-align: center;
+}
+
+/* Responsive */
+
+@media screen and (max-width: 782px) {
+    body.bakpak-forms_page_bpf-orders .wrap > .card {
+        padding: 15px !important;
+    }
+
+    body.bakpak-forms_page_bpf-orders table.widefat thead th,
+    body.bakpak-forms_page_bpf-orders table.widefat tbody td {
+        padding: 12px 9px;
+    }
+}
