@@ -545,7 +545,6 @@
     line-height: 1.7;
 }
 
-/* Precio de inscripción */
 
 .bpf-public-payment-price {
     display: flex;
@@ -569,8 +568,6 @@
     font-weight: 850;
     letter-spacing: -.4px;
 }
-
-/* Mobile */
 
 @media (max-width: 960px) {
     .bpf-public-payment-notice {

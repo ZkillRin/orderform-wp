@@ -23,7 +23,13 @@ foreach ($schema['sections'] as $section) {
 $summary_questions = array_slice($all_questions, 0, 4);
 $extra_questions = array_slice($all_questions, 4);
 
-$submissions = BPF_Form_Repository::get_submissions(absint($form->id));
+$purchase_enabled = !empty(
+    $schema['settings']['purchase']['enabled']
+);
+
+$submissions = $purchase_enabled
+    ? BPF_Form_Repository::get_payment_submissions(absint($form->id))
+    : BPF_Form_Repository::get_submissions(absint($form->id));
 
 $export_url = wp_nonce_url(
     add_query_arg(
@@ -45,12 +51,27 @@ $status_tone = function ($status) {
         return 'new';
     }
 
-    if (in_array($status, array('read', 'reviewed', 'processed', 'completed', 'approved'), true)) {
-        return 'done';
-    }
+    if (in_array($status, array('paid', 'read', 'reviewed', 'processed', 'completed', 'approved'), true)) {
+    return 'done';
+}
 
     return 'muted';
 };
+
+$status_labels = array(
+    'paid' => 'Pagado',
+    'pending' => 'Pendiente',
+    'rejected' => 'Rechazado',
+    'cancelled' => 'Cancelado',
+    'received' => 'Recibido',
+    'new' => 'Nuevo',
+    'unread' => 'Sin revisar',
+    'read' => 'Revisado',
+    'reviewed' => 'Revisado',
+    'processed' => 'Procesado',
+    'completed' => 'Completado',
+    'approved' => 'Aprobado',
+);
 
 $rows = array();
 $statuses = array();
@@ -96,11 +117,28 @@ foreach ($submissions as $submission) {
         );
     }
 
+    if ($purchase_enabled) {
+    $payment_status = isset($submission->order_status)
+        ? $submission->order_status
+        : '';
+
+    $status_map = array(
+        'paid' => 'paid',
+        'pending' => 'pending',
+        'failed' => 'rejected',
+        'cancelled' => 'rejected',
+    );
+
+    $status = isset($status_map[$payment_status])
+        ? $status_map[$payment_status]
+        : 'received';
+} else {
     $status = trim((string) $submission->status);
 
     if ($status === '') {
         $status = 'received';
     }
+}
 
     if (!isset($statuses[$status])) {
         $statuses[$status] = 0;
@@ -116,6 +154,9 @@ foreach ($submissions as $submission) {
             $submission->submitted_at
         ),
         'status' => $status,
+        'status_label' => isset($status_labels[$status])
+    ? $status_labels[$status]
+    : ucfirst($status),
         'answers' => $answers,
         'files' => $files,
         'view_url' => add_query_arg(
@@ -221,7 +262,13 @@ $table_colspan = 5 + count($summary_questions);
 
             <?php foreach ($statuses as $status_key => $status_total) : ?>
                 <button type="button" class="bpf-tab" data-status="<?php echo esc_attr($status_key); ?>">
-                    <?php echo esc_html(ucfirst($status_key)); ?>
+                    <?php
+echo esc_html(
+    isset($status_labels[$status_key])
+        ? $status_labels[$status_key]
+        : ucfirst($status_key)
+);
+?>
                     <span class="bpf-tab-count"><?php echo absint($status_total); ?></span>
                 </button>
             <?php endforeach; ?>
@@ -287,7 +334,7 @@ $table_colspan = 5 + count($summary_questions);
                         <span class="bpf-r-id">#<?php echo absint($row['id']); ?></span>
 
                         <span class="bpf-status bpf-tone-<?php echo esc_attr($status_tone($row['status'])); ?>">
-                            <i></i><?php echo esc_html(ucfirst($row['status'])); ?>
+                            <i></i><?php echo esc_html($row['status_label']); ?>
                         </span>
 
                         <span class="bpf-r-date"><?php echo esc_html($row['date']); ?></span>
@@ -375,7 +422,7 @@ $table_colspan = 5 + count($summary_questions);
 
                             <td>
                                 <span class="bpf-status bpf-tone-<?php echo esc_attr($status_tone($row['status'])); ?>">
-                                    <i></i><?php echo esc_html(ucfirst($row['status'])); ?>
+                                    <i></i><?php echo esc_html($row['status_label']); ?>
                                 </span>
                             </td>
 
@@ -496,12 +543,35 @@ $table_colspan = 5 + count($summary_questions);
                     var dir = sortSelect.value === 'asc' ? 1 : -1;
 
                     function compare(a, b) {
-                        var diff = Number(a.getAttribute('data-ts')) - Number(b.getAttribute('data-ts'));
-                        if (diff === 0) {
-                            diff = Number(a.getAttribute('data-id')) - Number(b.getAttribute('data-id'));
-                        }
-                        return diff * dir;
-                    }
+    var priorities = {
+        paid: 0,
+        pending: 1,
+        rejected: 2
+    };
+
+    var statusA = a.getAttribute('data-status');
+    var statusB = b.getAttribute('data-status');
+
+    var priorityA = typeof priorities[statusA] !== 'undefined'
+        ? priorities[statusA]
+        : 3;
+
+    var priorityB = typeof priorities[statusB] !== 'undefined'
+        ? priorities[statusB]
+        : 3;
+
+    if (priorityA !== priorityB) {
+        return priorityA - priorityB;
+    }
+
+    var diff = Number(a.getAttribute('data-ts')) - Number(b.getAttribute('data-ts'));
+
+    if (diff === 0) {
+        diff = Number(a.getAttribute('data-id')) - Number(b.getAttribute('data-id'));
+    }
+
+    return diff * dir;
+}
 
                     cards.sort(compare).forEach(function (card) {
                         cardsWrap.appendChild(card);

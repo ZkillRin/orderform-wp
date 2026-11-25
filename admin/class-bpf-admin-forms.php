@@ -190,7 +190,13 @@ class BPF_Admin_Forms
         }
 
         $rows = array();
-        $submissions = array_reverse(BPF_Form_Repository::get_submissions($form_id));
+        $purchase_enabled = !empty($schema['settings']['purchase']['enabled']);
+
+$submissions = $purchase_enabled
+    ? BPF_Form_Repository::get_payment_submissions($form_id)
+    : BPF_Form_Repository::get_submissions($form_id);
+
+$submissions = array_reverse($submissions);
 
         foreach ($submissions as $submission) {
             $data = json_decode($submission->response_data, true);
@@ -208,7 +214,15 @@ class BPF_Admin_Forms
             $row = array(
                 absint($submission->id),
                 BPF_Xlsx_Writer::date_cell($submission->submitted_at),
-                (string) $submission->status,
+                (string) (
+    $purchase_enabled
+        ? (
+            isset($submission->order_status)
+                ? $submission->order_status
+                : ''
+        )
+        : $submission->status
+), 
             );
 
             foreach ($questions as $question) {

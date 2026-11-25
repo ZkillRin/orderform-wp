@@ -119,23 +119,66 @@ class BPF_Form_Repository
         );
     }
 
-    public static function insert_submission($form_id, $response_data)
-    {
-        global $wpdb;
+   public static function insert_submission(
+    $form_id,
+    $response_data,
+    $status = 'received'
+) {
+    global $wpdb;
 
-        $inserted = $wpdb->insert(
-            self::submissions_table(),
-            array(
-                'form_id' => absint($form_id),
-                'response_data' => $response_data,
-                'status' => 'received',
-                'submitted_at' => current_time('mysql'),
-            ),
-            array('%d', '%s', '%s', '%s')
-        );
+    $allowed_statuses = array(
+        'received',
+        'checkout_started',
+        'pending',
+        'paid',
+        'rejected',
+    );
 
-        return $inserted === false ? false : (int) $wpdb->insert_id;
+    if (!in_array($status, $allowed_statuses, true)) {
+        return false;
     }
+
+    $inserted = $wpdb->insert(
+        self::submissions_table(),
+        array(
+            'form_id' => absint($form_id),
+            'response_data' => $response_data,
+            'status' => $status,
+            'submitted_at' => current_time('mysql'),
+        ),
+        array('%d', '%s', '%s', '%s')
+    );
+
+    return $inserted === false ? false : (int) $wpdb->insert_id;
+}
+
+public static function update_submission_status($submission_id, $status)
+{
+    global $wpdb;
+
+    $allowed_statuses = array(
+        'received',
+        'checkout_started',
+        'pending',
+        'paid',
+        'rejected',
+    );
+
+    if (
+        absint($submission_id) < 1 ||
+        !in_array($status, $allowed_statuses, true)
+    ) {
+        return false;
+    }
+
+    return $wpdb->update(
+        self::submissions_table(),
+        array('status' => $status),
+        array('id' => absint($submission_id)),
+        array('%s'),
+        array('%d')
+    );
+}
 
     public static function get_submissions($form_id)
     {
@@ -149,37 +192,90 @@ class BPF_Form_Repository
                 absint($form_id)
             )
         );
+
+
     }
+
+    public static function get_payment_submissions($form_id)
+{
+    global $wpdb;
+
+    $submissions = self::submissions_table();
+    $orders = $wpdb->prefix . 'bpf_orders';
+
+    return $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT
+                s.*,
+                o.status AS order_status,
+                o.payment_id AS order_payment_id
+            FROM {$submissions} s
+            INNER JOIN {$orders} o
+                ON o.submission_id = s.id
+            WHERE s.form_id = %d
+            AND o.payment_id IS NOT NULL
+            AND o.payment_id <> ''
+            ORDER BY s.submitted_at DESC",
+            absint($form_id)
+        )
+    );
+}
 
     public static function get_submission_counts($form_ids)
-    {
-        global $wpdb;
+{
+    global $wpdb;
 
-        if (empty($form_ids)) {
-            return array();
-        }
-
-        $form_ids = array_map('absint', $form_ids);
-        $placeholders = implode(',', array_fill(0, count($form_ids), '%d'));
-
-        $results = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT form_id, COUNT(*) AS total
-                FROM " . self::submissions_table() . "
-                WHERE form_id IN ($placeholders)
-                GROUP BY form_id",
-                $form_ids
-            )
-        );
-
-        $counts = array();
-
-        foreach ($results as $result) {
-            $counts[absint($result->form_id)] = absint($result->total);
-        }
-
-        return $counts;
+    if (empty($form_ids)) {
+        return array();
     }
+
+    $form_ids = array_map('absint', $form_ids);
+    $placeholders = implode(',', array_fill(0, count($form_ids), '%d'));
+
+    $submissions = self::submissions_table();
+    $forms = self::table();
+    $orders = $wpdb->prefix . 'bpf_orders';
+
+    $results = $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT s.form_id, COUNT(*) AS total
+            FROM {$submissions} s
+            INNER JOIN {$forms} f ON f.id = s.form_id
+            LEFT JOIN {$orders} o ON o.submission_id = s.id
+            WHERE s.form_id IN ($placeholders)
+            AND (
+                (
+                    JSON_VALID(f.form_schema) = 1
+                    AND JSON_UNQUOTE(
+                        JSON_EXTRACT(f.form_schema, '$.settings.purchase.enabled')
+                    ) = 'true'
+                    AND o.payment_id IS NOT NULL
+                    AND o.payment_id <> ''
+                )
+                OR
+                (
+                    (
+                        JSON_VALID(f.form_schema) = 0
+                        OR JSON_UNQUOTE(
+                            JSON_EXTRACT(f.form_schema, '$.settings.purchase.enabled')
+                        ) <> 'true'
+                        OR JSON_EXTRACT(f.form_schema, '$.settings.purchase.enabled') IS NULL
+                    )
+                )
+            )
+            GROUP BY s.form_id",
+            $form_ids
+        )
+    );
+
+    $counts = array();
+
+    foreach ($results as $result) {
+        $counts[absint($result->form_id)] = absint($result->total);
+    }
+
+    return $counts;
+}
 
     public static function get_submission($submission_id, $form_id)
     {

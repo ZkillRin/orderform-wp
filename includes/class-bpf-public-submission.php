@@ -283,10 +283,11 @@ class BPF_Public_Submission
             }
         }
 
-        $saved = BPF_Form_Repository::insert_submission(
-            $form_id,
-            wp_json_encode($responses)
-        );
+       $saved = BPF_Form_Repository::insert_submission(
+    $form_id,
+    wp_json_encode($responses),
+    $purchase_enabled ? 'checkout_started' : 'received'
+);
 
         if (!$saved) {
             self::fail(

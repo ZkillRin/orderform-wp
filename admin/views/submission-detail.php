@@ -25,6 +25,33 @@ if (is_wp_error($schema)) {
     $schema = array('sections' => array());
 }
 
+$purchase_settings = isset($schema['settings']['purchase'])
+    ? $schema['settings']['purchase']
+    : array();
+
+$purchase_enabled = !empty($purchase_settings['enabled']);
+
+$payment_submissions = $purchase_enabled
+    ? BPF_Form_Repository::get_payment_submissions(absint($form->id))
+    : array();
+
+$payment_submission = null;
+
+if ($purchase_enabled) {
+    foreach ($payment_submissions as $payment_item) {
+        if (absint($payment_item->id) === absint($submission->id)) {
+            $payment_submission = $payment_item;
+            break;
+        }
+    }
+
+    if (!$payment_submission) {
+        wp_die(
+            esc_html__('No payment attempt was found for this response.', 'bakpak-forms')
+        );
+    }
+}
+
 $files_by_question = array();
 
 foreach ($files as $file) {
@@ -54,7 +81,11 @@ $view_url = function ($id) use ($form) {
 
 $ordered = array();
 
-foreach (BPF_Form_Repository::get_submissions(absint($form->id)) as $item) {
+$navigation_submissions = $purchase_enabled
+    ? $payment_submissions
+    : BPF_Form_Repository::get_submissions(absint($form->id));
+
+foreach ($navigation_submissions as $item) {
     $ordered[] = array(
         'id' => absint($item->id),
         'timestamp' => (int) mysql2date('U', $item->submitted_at),
@@ -89,19 +120,44 @@ foreach ($ordered as $index => $item) {
     }
 }
 
-$status = trim((string) $submission->status);
+if ($purchase_enabled) {
+    $order_status = isset($payment_submission->order_status)
+        ? $payment_submission->order_status
+        : '';
 
-if ($status === '') {
-    $status = 'received';
-}
+    $status_labels = array(
+        'paid' => 'Pagado',
+        'pending' => 'Pendiente',
+        'failed' => 'Rechazado',
+        'cancelled' => 'Cancelado',
+    );
 
-$status_key = strtolower($status);
-$tone = 'muted';
+    $status = isset($status_labels[$order_status])
+        ? $status_labels[$order_status]
+        : 'Sin estado';
 
-if (in_array($status_key, array('new', 'pending', 'unread', 'received'), true)) {
-    $tone = 'new';
-} elseif (in_array($status_key, array('read', 'reviewed', 'processed', 'completed', 'approved'), true)) {
-    $tone = 'done';
+    $tone = 'muted';
+
+    if ($order_status === 'paid') {
+        $tone = 'done';
+    } elseif ($order_status === 'pending') {
+        $tone = 'new';
+    }
+} else {
+    $status = trim((string) $submission->status);
+
+    if ($status === '') {
+        $status = 'received';
+    }
+
+    $status_key = strtolower($status);
+    $tone = 'muted';
+
+    if (in_array($status_key, array('new', 'pending', 'unread', 'received'), true)) {
+        $tone = 'new';
+    } elseif (in_array($status_key, array('read', 'reviewed', 'processed', 'completed', 'approved'), true)) {
+        $tone = 'done';
+    }
 }
 
 $date_label = mysql2date(
@@ -306,7 +362,7 @@ $icon_clip = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke
                 <div class="bpf-side-row">
                     <span class="bpf-side-key"><?php esc_html_e('Status:', 'bakpak-forms'); ?></span>
                     <span class="bpf-status bpf-tone-<?php echo esc_attr($tone); ?>">
-                        <i></i><?php echo esc_html(ucfirst($status)); ?>
+                    <i></i><?php echo esc_html($status); ?>
                     </span>
                 </div>
 

@@ -275,14 +275,185 @@ class BPF_Webhook
             return self::error('bpf_webhook_currency_mismatch', 'Order currencies do not match.', 409);
         }
 
+        $order_status = isset($order['status'])
+    ? sanitize_key($order['status'])
+    : '';
+
+$order_detail = isset($order['status_detail'])
+    ? sanitize_key($order['status_detail'])
+    : '';
+
+$payments = isset($order['transactions']['payments'])
+    && is_array($order['transactions']['payments'])
+        ? $order['transactions']['payments']
+        : array();
+
+// No modificar ni degradar una orden que ya fue pagada.
+if ($local_order->status === 'paid') {
+    BPF_Form_Repository::update_submission_status(
+        absint($local_order->submission_id),
+        'paid'
+    );
+
+    return new WP_REST_Response(
+        array(
+            'success' => true,
+            'message' => 'Order was already paid.',
+            'order_id' => $order['id'],
+        ),
+        200
+    );
+}
+
+// Pago pendiente: debe existir una transacción real.
+if (in_array($order_status, array('processing', 'action_required', 'in_review'), true)) {
+
+    $attempt = null;
+
+    foreach ($payments as $payment) {
         if (
-            !isset($order['status']) ||
-            $order['status'] !== 'processed' ||
-            !isset($order['status_detail']) ||
-            $order['status_detail'] !== 'accredited'
+            !is_array($payment) ||
+            empty($payment['id']) ||
+            empty($payment['status'])
         ) {
-            return self::error('bpf_webhook_payment_not_accredited', 'Mercado Pago payment has not been accredited.', 409);
+            continue;
         }
+
+        if (in_array(
+            sanitize_key($payment['status']),
+            array('processing', 'action_required', 'in_review'),
+            true
+        )) {
+            $attempt = $payment;
+            break;
+        }
+    }
+
+    if ($attempt) {
+        $payment_id = sanitize_text_field($attempt['id']);
+
+        $payment_detail = isset($attempt['status_detail'])
+            ? sanitize_text_field($attempt['status_detail'])
+            : $order_detail;
+
+        $updated = BPF_Order_Repository::update_status(
+            $local_order->id,
+            'pending',
+            $payment_id,
+            $payment_detail
+        );
+
+        if ($updated === false) {
+            return self::error(
+                'bpf_webhook_pending_update_failed',
+                'Could not update the pending order.',
+                500
+            );
+        }
+
+        $submission_updated = BPF_Form_Repository::update_submission_status(
+            absint($local_order->submission_id),
+            'pending'
+        );
+
+        if ($submission_updated === false) {
+            return self::error(
+                'bpf_webhook_submission_update_failed',
+                'Could not update the pending submission.',
+                500
+            );
+        }
+
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'message' => 'Payment is being processed.',
+                'order_status' => 'pending',
+            ),
+            200
+        );
+    }
+}
+
+// Pago rechazado: requiere una transacción identificable.
+if ($order_status === 'failed') {
+
+    $attempt = null;
+
+    foreach ($payments as $payment) {
+        if (
+            !is_array($payment) ||
+            empty($payment['id']) ||
+            !isset($payment['status']) ||
+            $payment['status'] !== 'failed'
+        ) {
+            continue;
+        }
+
+        $attempt = $payment;
+        break;
+    }
+
+    if ($attempt) {
+        $payment_id = sanitize_text_field($attempt['id']);
+
+        $payment_detail = isset($attempt['status_detail'])
+            ? sanitize_text_field($attempt['status_detail'])
+            : $order_detail;
+
+        $updated = BPF_Order_Repository::update_status(
+            $local_order->id,
+            'failed',
+            $payment_id,
+            $payment_detail
+        );
+
+        if ($updated === false) {
+            return self::error(
+                'bpf_webhook_failed_update_error',
+                'Could not update the failed order.',
+                500
+            );
+        }
+
+        $submission_updated = BPF_Form_Repository::update_submission_status(
+            absint($local_order->submission_id),
+            'rejected'
+        );
+
+        if ($submission_updated === false) {
+            return self::error(
+                'bpf_webhook_submission_update_failed',
+                'Could not update the rejected submission.',
+                500
+            );
+        }
+
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'message' => 'Payment was rejected.',
+                'order_status' => 'rejected',
+            ),
+            200
+        );
+    }
+}
+
+// Una orden creada sin transacción real no es una inscripción.
+if (
+    $order_status !== 'processed' ||
+    $order_detail !== 'accredited'
+) {
+    return new WP_REST_Response(
+        array(
+            'success' => true,
+            'message' => 'No accredited payment attempt yet.',
+            'order_status' => $order_status,
+        ),
+        200
+    );
+}
 
         if (!isset($order['total_paid_amount']) || !is_numeric($order['total_paid_amount'])) {
             return self::error('bpf_webhook_paid_amount_invalid', 'Invalid paid amount.', 409);
@@ -334,9 +505,18 @@ class BPF_Webhook
             'accredited'
         );
 
-        if ($updated !== 1) {
-            return self::error('bpf_webhook_order_update_failed', 'Could not update the local order.', 500);
-        }
+        $submission_updated = BPF_Form_Repository::update_submission_status(
+    absint($local_order->submission_id),
+    'paid'
+);
+
+if ($submission_updated === false) {
+    return self::error(
+        'bpf_webhook_submission_update_failed',
+        'Could not update the paid submission.',
+        500
+    );
+}
 
         $email_sent = self::send_confirmation_email($local_order);
 
