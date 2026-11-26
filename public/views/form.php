@@ -157,9 +157,7 @@ $question_number = 0;
                                     </div>
 
                                     <p>
-                                        El cargo por servicio cubre la comisión de
-                                        Mercado Pago por procesar el pago de la
-                                        inscripción. Los productos adicionales no
+                                        Los productos adicionales no
                                         llevan este cargo.
                                     </p>
 

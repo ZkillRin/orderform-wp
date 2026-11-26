@@ -31,6 +31,15 @@ class BPF_Admin
 
         add_submenu_page(
     'bakpak-forms',
+    __('Productos', 'bakpak-forms'),
+    __('Productos', 'bakpak-forms'),
+    'manage_options',
+    'bpf-products',
+    array('BPF_Admin_Products', 'render_page')
+);
+
+        add_submenu_page(
+    'bakpak-forms',
     __('Compras', 'bakpak-forms'),
     __('Compras', 'bakpak-forms'),
     'manage_options',
