@@ -55,6 +55,32 @@ public static function get_by_provider_order_id($provider_order_id)
     );
 }
 
+    public static function get_stale_pending($min_age_minutes, $max_age_days, $limit = 20)
+    {
+        global $wpdb;
+
+        $now = current_time('timestamp');
+
+        $newest = gmdate('Y-m-d H:i:s', $now - (absint($min_age_minutes) * MINUTE_IN_SECONDS));
+        $oldest = gmdate('Y-m-d H:i:s', $now - (absint($max_age_days) * DAY_IN_SECONDS));
+
+        return $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM " . self::table() . "
+                WHERE status = %s
+                AND provider_order_id IS NOT NULL
+                AND provider_order_id <> ''
+                AND created_at < %s
+                AND created_at > %s
+                ORDER BY created_at ASC
+                LIMIT %d",
+                'pending',
+                $newest,
+                $oldest,
+                absint($limit)
+            )
+        );
+    }
 
     public static function get_items($order_id)
     {
@@ -260,6 +286,8 @@ public static function update_status($order_id, $status, $payment_id = null, $pa
         'paid',
         'failed',
         'cancelled',
+        'expired',
+        'refunded',
     );
 
     if (
@@ -275,8 +303,8 @@ public static function update_status($order_id, $status, $payment_id = null, $pa
         return false;
     }
 
-    // Never change an order that has already been paid.
-    if ($current_order->status === 'paid') {
+    // Una orden pagada solo puede pasar a "refunded".
+    if ($current_order->status === 'paid' && $status !== 'refunded') {
         return false;
     }
 

@@ -70,6 +70,8 @@ class BPF_Admin_Orders
             'paid' => 'Pagado',
             'failed' => 'Fallido',
             'cancelled' => 'Cancelado',
+            'expired' => 'Expirado',
+            'refunded' => 'Reembolsado',
             'nopayment' => 'Sin pago',
         );
         ?>

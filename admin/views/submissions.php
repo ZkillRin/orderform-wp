@@ -63,6 +63,7 @@ $status_labels = array(
     'pending' => 'Pendiente',
     'rejected' => 'Rechazado',
     'cancelled' => 'Cancelado',
+    'refunded' => 'Reembolsado',
     'received' => 'Recibido',
     'new' => 'Nuevo',
     'unread' => 'Sin revisar',
@@ -127,6 +128,8 @@ foreach ($submissions as $submission) {
         'pending' => 'pending',
         'failed' => 'rejected',
         'cancelled' => 'rejected',
+        'expired' => 'rejected',
+        'refunded' => 'refunded',
     );
 
     $status = isset($status_map[$payment_status])

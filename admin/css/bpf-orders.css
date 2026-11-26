@@ -151,7 +151,8 @@ body.bakpak-forms_page_bpf-orders .bpf-order-pending {
 }
 
 body.bakpak-forms_page_bpf-orders .bpf-order-failed,
-body.bakpak-forms_page_bpf-orders .bpf-order-cancelled {
+body.bakpak-forms_page_bpf-orders .bpf-order-cancelled,
+body.bakpak-forms_page_bpf-orders .bpf-order-expired {
     background: #F5E6E2;
     color: #963F32;
 }

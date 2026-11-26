@@ -7,6 +7,7 @@ if (!defined('ABSPATH')) {
 class BPF_Mercado_Pago
 {
     const API_URL = 'https://api.mercadopago.com/v1/orders';
+    const EXPIRATION_TIME = 'PT24H';
 
     public static function create_order(
         $order,
@@ -147,54 +148,54 @@ class BPF_Mercado_Pago
             );
         }
 
-     if (
-    empty($order['order_id']) ||
-    empty($order['form_id']) ||
-    empty($order['form_slug'])
-) {
-    return new WP_Error(
-        'bpf_invalid_return_data',
-        __('The payment return information is incomplete.', 'bakpak-forms')
-    );
-}
+        if (
+            empty($order['order_id']) ||
+            empty($order['form_id']) ||
+            empty($order['form_slug'])
+        ) {
+            return new WP_Error(
+                'bpf_invalid_return_data',
+                __('The payment return information is incomplete.', 'bakpak-forms')
+            );
+        }
 
-$order_id = absint($order['order_id']);
-$form_id = absint($order['form_id']);
+        $order_id = absint($order['order_id']);
+        $form_id = absint($order['form_id']);
 
-$token = hash_hmac(
-    'sha256',
-    $order_id . '|' . $form_id,
-    wp_salt('auth')
-);
+        $token = hash_hmac(
+            'sha256',
+            $order_id . '|' . $form_id,
+            wp_salt('auth')
+        );
 
-$public_url = defined('BPF_PUBLIC_URL')
-    ? untrailingslashit(esc_url_raw(BPF_PUBLIC_URL))
-    : '';
+        $public_url = defined('BPF_PUBLIC_URL')
+            ? untrailingslashit(esc_url_raw(BPF_PUBLIC_URL))
+            : '';
 
-$parsed_public_url = wp_parse_url($public_url);
+        $parsed_public_url = wp_parse_url($public_url);
 
-if (
-    !is_array($parsed_public_url) ||
-    empty($parsed_public_url['scheme']) ||
-    strtolower($parsed_public_url['scheme']) !== 'https' ||
-    empty($parsed_public_url['host']) ||
-    !empty($parsed_public_url['path']) ||
-    !empty($parsed_public_url['query']) ||
-    !empty($parsed_public_url['fragment'])
-) {
-    return new WP_Error(
-        'bpf_invalid_public_url',
-        __('The public return URL is invalid.', 'bakpak-forms')
-    );
-}
+        if (
+            !is_array($parsed_public_url) ||
+            empty($parsed_public_url['scheme']) ||
+            strtolower($parsed_public_url['scheme']) !== 'https' ||
+            empty($parsed_public_url['host']) ||
+            !empty($parsed_public_url['path']) ||
+            !empty($parsed_public_url['query']) ||
+            !empty($parsed_public_url['fragment'])
+        ) {
+            return new WP_Error(
+                'bpf_invalid_public_url',
+                __('The public return URL is invalid.', 'bakpak-forms')
+            );
+        }
 
-$thanks_url = add_query_arg(
-    array(
-    'bpf_order_id' => $order_id,
-    'bpf_token' => $token,
-),
-    $public_url . '/forms/' . sanitize_title($order['form_slug']) . '/thanks/'
-);
+        $thanks_url = add_query_arg(
+            array(
+                'bpf_order_id' => $order_id,
+                'bpf_token' => $token,
+            ),
+            $public_url . '/forms/' . sanitize_title($order['form_slug']) . '/thanks/'
+        );
 
         $body = array(
             'type' => 'online',
@@ -207,15 +208,15 @@ $thanks_url = add_query_arg(
                 'email' => sanitize_email($payer_email),
             ),
             'items' => $mp_items,
-
+            'expiration_time' => self::EXPIRATION_TIME,
             'config' => array(
-    'online' => array(
-        'success_url' => $thanks_url,
-        'failure_url' => $thanks_url,
-        'pending_url' => $thanks_url,
-        'auto_return' => 'approved',
-    ),
-),
+                'online' => array(
+                    'success_url' => $thanks_url,
+                    'failure_url' => $thanks_url,
+                    'pending_url' => $thanks_url,
+                    'auto_return' => 'approved',
+                ),
+            ),
         );
 
         $response = wp_remote_post(

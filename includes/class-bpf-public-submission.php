@@ -256,7 +256,10 @@ class BPF_Public_Submission
                 absint($existing_order_id)
             );
 
-            if (!$existing_order) {
+                        if (
+                !$existing_order ||
+                in_array($existing_order->status, array('failed', 'cancelled', 'expired', 'refunded'), true)
+            ) {
                 delete_transient($fingerprint);
             } else {
                 if (!empty($existing_order->checkout_url)) {

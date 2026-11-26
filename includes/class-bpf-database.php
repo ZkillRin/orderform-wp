@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) {
 
 class BPF_Database
 {
-    const SCHEMA_VERSION = '1.5.0';
+        const SCHEMA_VERSION = '1.6.0';
 
     public static function install()
     {
@@ -92,7 +92,7 @@ class BPF_Database
             provider_order_id varchar(100) NULL,
             idempotency_key varchar(100) NULL,
             payment_id varchar(100) NULL,
-            payment_status varchar(30) NULL,
+            payment_status varchar(100) NULL,
             checkout_url text NULL,
             created_at datetime NOT NULL,
             paid_at datetime NULL,
