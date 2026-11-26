@@ -50,15 +50,18 @@ if (!empty($order) && !empty($order->id)) {
 
 $has_order = !empty($order);
 $is_paid = $has_order && $order->status === 'paid';
-$is_failed = $has_order && $order->status === 'failed';
+$is_failed = $has_order && in_array($order->status, array('failed', 'cancelled', 'expired'), true);
+$is_refunded = $has_order && $order->status === 'refunded';
 $has_payment = $has_order && !empty($order->payment_id);
-$is_abandoned = $has_order && !$is_paid && !$is_failed && !$has_payment;
-$is_pending = $has_order && !$is_paid && !$is_failed && $has_payment;
+$is_abandoned = $has_order && !$is_paid && !$is_failed && !$is_refunded && !$has_payment;
+$is_pending = $has_order && !$is_paid && !$is_failed && !$is_refunded && $has_payment;
 
 if ($is_paid) {
     $status_label = 'PAGO CONFIRMADO';
+} elseif ($is_refunded) {
+    $status_label = 'PAGO REEMBOLSADO';
 } elseif ($is_failed) {
-    $status_label = 'PAGO RECHAZADO';
+    $status_label = $order->status === 'failed' ? 'PAGO RECHAZADO' : 'PAGO NO COMPLETADO';
 } elseif ($is_abandoned) {
     $status_label = 'SIN PAGO';
 } else {
@@ -99,15 +102,33 @@ if ($is_paid) {
                 </p>
             </header>
 
+        <?php elseif ($is_refunded) : ?>
+
+            <header class="bpf-thanks-hero">
+                <div class="bpf-thanks-icon">&#8634;</div>
+                <h1>Tu pago fue reembolsado</h1>
+                <p>
+                    El importe de esta compra fue devuelto a tu método de pago.
+                </p>
+            </header>
+
         <?php elseif ($is_failed) : ?>
 
             <header class="bpf-thanks-hero">
                 <div class="bpf-thanks-icon">&#10007;</div>
-                <h1>Tu pago fue rechazado</h1>
-                <p>
-                    Mercado Pago no pudo procesar tu pago.
-                    Puedes volver al formulario e intentarlo de nuevo.
-                </p>
+                <?php if ($order->status === 'failed') : ?>
+                    <h1>Tu pago fue rechazado</h1>
+                    <p>
+                        Mercado Pago no pudo procesar tu pago.
+                        Vuelve al formulario y llénalo de nuevo para intentarlo otra vez.
+                    </p>
+                <?php else : ?>
+                    <h1>Tu pago no se completó</h1>
+                    <p>
+                        El tiempo para pagar terminó o la orden fue cancelada.
+                        Vuelve al formulario y llénalo de nuevo para intentarlo otra vez.
+                    </p>
+                <?php endif; ?>
             </header>
 
         <?php elseif ($is_abandoned) : ?>

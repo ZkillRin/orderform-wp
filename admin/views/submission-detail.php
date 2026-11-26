@@ -130,6 +130,8 @@ if ($purchase_enabled) {
         'pending' => 'Pendiente',
         'failed' => 'Rechazado',
         'cancelled' => 'Cancelado',
+        'expired' => 'Expirado',
+        'refunded' => 'Reembolsado',
     );
 
     $status = isset($status_labels[$order_status])
