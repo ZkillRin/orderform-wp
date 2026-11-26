@@ -299,6 +299,42 @@ $trip_price = isset($purchase_settings['price'])
 </section>
 
 <?php
+$products_enabled = !empty($schema['settings']['products']['enabled']);
+?>
+
+<section class="bpf-purchase-settings" id="bpf-products-settings">
+
+    <div class="bpf-purchase-header">
+        <div>
+            <h3 class="bpf-purchase-title">
+                <?php esc_html_e('Carrusel de productos', 'bakpak-forms'); ?>
+            </h3>
+
+            <p class="bpf-purchase-description">
+                <?php esc_html_e('Muestra los productos en el formulario sin cobrar la inscripción. Solo se cobran en Mercado Pago los productos que la persona agregue; si no agrega ninguno, el formulario se envía normal.', 'bakpak-forms'); ?>
+            </p>
+        </div>
+
+        <label class="bpf-switch">
+            <input
+                type="checkbox"
+                id="bpf-products-enabled"
+                <?php checked($products_enabled); ?>
+            >
+            <span class="bpf-switch-track"></span>
+            <span class="bpf-switch-text">
+                <?php esc_html_e('Mostrar productos', 'bakpak-forms'); ?>
+            </span>
+        </label>
+    </div>
+
+    <p class="bpf-purchase-note">
+        <?php esc_html_e('Para cobrar productos el formulario debe tener exactamente una pregunta de correo electrónico.', 'bakpak-forms'); ?>
+    </p>
+
+</section>
+
+<?php
 $catalog_settings = isset($schema['settings']['catalog']) && is_array($schema['settings']['catalog'])
     ? $schema['settings']['catalog']
     : array();

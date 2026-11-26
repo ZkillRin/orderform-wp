@@ -327,3 +327,36 @@
     }
 }
 
+/* Resumen de productos (aviso + total) */
+
+.bpf-products-summary {
+    max-width: 1200px;
+    margin: 24px auto 0;
+}
+
+.bpf-products-notice {
+    margin: 0 0 12px;
+    color: var(--bpf-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.bpf-products-total {
+    display: inline-block;
+    padding: 12px 18px;
+    background: var(--bpf-field);
+    border: 2px solid var(--bpf-spruce);
+    border-radius: var(--bpf-radius);
+    color: var(--bpf-ink);
+    font-size: 16px;
+}
+
+.bpf-products-total[hidden] {
+    display: none;
+}
+
+.bpf-products-total strong {
+    margin-left: 6px;
+    color: var(--bpf-spruce);
+    font-size: 18px;
+}

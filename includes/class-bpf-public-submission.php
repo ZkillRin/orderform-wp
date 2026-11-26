@@ -124,47 +124,13 @@ class BPF_Public_Submission
             self::fail($responses->get_error_message(), $is_ajax, 422);
         }
 
-        $cart_items = array();
+                $cart_items = array();
 
         $purchase_enabled = !empty($schema['settings']['purchase']['enabled']);
 
-        $payer_email = '';
+        $products_enabled = !empty($schema['settings']['products']['enabled']);
 
-        if ($purchase_enabled) {
-            $email_question_ids = array();
-
-            foreach ($schema['sections'] as $section) {
-                foreach ($section['questions'] as $question) {
-                    if (isset($question['type']) && $question['type'] === 'email') {
-                        $email_question_ids[] = sanitize_html_class($question['id']);
-                    }
-                }
-            }
-
-            if (count($email_question_ids) !== 1) {
-                self::fail(
-                    __('The form must contain exactly one email field to accept payments.', 'bakpak-forms'),
-                    $is_ajax,
-                    422
-                );
-            }
-
-            $email_question_id = $email_question_ids[0];
-
-            $payer_email = isset($responses[$email_question_id])
-                ? $responses[$email_question_id]
-                : '';
-
-            if (!is_email($payer_email)) {
-                self::fail(
-                    __('Please provide a valid email address to continue with the payment.', 'bakpak-forms'),
-                    $is_ajax,
-                    422
-                );
-            }
-        }
-
-        if ($purchase_enabled) {
+        if ($purchase_enabled || $products_enabled) {
             $selected_products = isset($_POST['selected_products'])
                 && is_array($_POST['selected_products'])
                     ? wp_unslash($_POST['selected_products'])
@@ -235,6 +201,45 @@ class BPF_Public_Submission
             }
         }
 
+        // Hay pago si el formulario cobra inscripción o si eligieron productos.
+        $payment_required = $purchase_enabled || !empty($cart_items);
+
+        $payer_email = '';
+
+        if ($payment_required) {
+            $email_question_ids = array();
+
+            foreach ($schema['sections'] as $section) {
+                foreach ($section['questions'] as $question) {
+                    if (isset($question['type']) && $question['type'] === 'email') {
+                        $email_question_ids[] = sanitize_html_class($question['id']);
+                    }
+                }
+            }
+
+            if (count($email_question_ids) !== 1) {
+                self::fail(
+                    __('The form must contain exactly one email field to accept payments.', 'bakpak-forms'),
+                    $is_ajax,
+                    422
+                );
+            }
+
+            $email_question_id = $email_question_ids[0];
+
+            $payer_email = isset($responses[$email_question_id])
+                ? $responses[$email_question_id]
+                : '';
+
+            if (!is_email($payer_email)) {
+                self::fail(
+                    __('Please provide a valid email address to continue with the payment.', 'bakpak-forms'),
+                    $is_ajax,
+                    422
+                );
+            }
+        }
+
         $file_fingerprint = self::file_fingerprint($schema);
 
         $fingerprint = 'bpf_dup_' . md5(
@@ -248,7 +253,7 @@ class BPF_Public_Submission
         $existing_order_id = get_transient($fingerprint);
 
         if ($existing_order_id) {
-            if (!$purchase_enabled) {
+                        if (!$payment_required) {
                 self::succeed($form, $is_ajax);
             }
 
@@ -345,10 +350,10 @@ class BPF_Public_Submission
             }
         }
 
-        $saved = BPF_Form_Repository::insert_submission(
+           $saved = BPF_Form_Repository::insert_submission(
             $form_id,
             wp_json_encode($responses),
-            $purchase_enabled ? 'checkout_started' : 'received'
+            $payment_required ? 'checkout_started' : 'received'
         );
 
         if (!$saved) {
@@ -412,20 +417,24 @@ class BPF_Public_Submission
             }
         }
 
-        if ($purchase_enabled) {
+               if ($payment_required) {
             $order_items = array();
 
-            $registration_price = (float) $schema['settings']['purchase']['price'];
-            $registration_cents = (int) round($registration_price * 100);
+            $registration_cents = 0;
 
-            $order_items[] = array(
-                'item_type' => 'registration',
-                'product_id' => null,
-                'item_name' => 'Inscripción',
-                'unit_price' => number_format($registration_price, 2, '.', ''),
-                'quantity' => 1,
-                'line_total' => number_format($registration_price, 2, '.', ''),
-            );
+            if ($purchase_enabled) {
+                $registration_price = (float) $schema['settings']['purchase']['price'];
+                $registration_cents = (int) round($registration_price * 100);
+
+                $order_items[] = array(
+                    'item_type' => 'registration',
+                    'product_id' => null,
+                    'item_name' => 'Inscripción',
+                    'unit_price' => number_format($registration_price, 2, '.', ''),
+                    'quantity' => 1,
+                    'line_total' => number_format($registration_price, 2, '.', ''),
+                );
+            }
 
             $subtotal_cents = $registration_cents;
 
@@ -492,7 +501,7 @@ class BPF_Public_Submission
             }
         }
 
-        if (!$purchase_enabled) {
+     if (!$payment_required) {
             set_transient($fingerprint, 1, 30);
             self::succeed($form, $is_ajax);
         }

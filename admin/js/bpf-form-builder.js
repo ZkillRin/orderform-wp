@@ -9,6 +9,7 @@
     const purchaseEnabled = document.getElementById('bpf-purchase-enabled');
     const purchaseFields = document.getElementById('bpf-purchase-fields');
     const tripPrice = document.getElementById('bpf-trip-price');
+    const productsEnabled = document.getElementById('bpf-products-enabled');
     const catalogEnabled = document.getElementById('bpf-catalog-enabled');
     const catalogFields = document.getElementById('bpf-catalog-fields');
     const catalogTitle = document.getElementById('bpf-catalog-title');
@@ -27,6 +28,7 @@
     !purchaseEnabled ||
     !purchaseFields ||
     !tripPrice ||
+    !productsEnabled ||
     !catalogEnabled ||
     !catalogFields ||
     !catalogTitle ||
@@ -313,9 +315,19 @@
 
     purchaseEnabled.checked = Boolean(schema.settings.purchase.enabled);
     tripPrice.value = schema.settings.purchase.price ?? '';
-    purchaseFields.hidden = !purchaseEnabled.checked;
+        purchaseFields.hidden = !purchaseEnabled.checked;
 
-    // ---- Lista de precios (informativa, independiente de compras) ----
+    schema.settings.products = (
+        schema.settings.products &&
+        typeof schema.settings.products === 'object'
+    )
+        ? schema.settings.products
+        : { enabled: false };
+
+    productsEnabled.checked = Boolean(schema.settings.products.enabled);
+
+    // ---- Lista de precios
+
     const normalizeCatalog = (raw) => {
         const data = raw && typeof raw === 'object' ? raw : {};
 
@@ -1368,11 +1380,13 @@
     questions,
     purchase: {
         enabled: purchaseEnabled.checked,
-        price: tripPrice.value,
+               price: tripPrice.value,
+    },
+    products: {
+        enabled: productsEnabled.checked,
     },
     catalog,
 });
-
     const updateHistoryButtons = () => {
         if (undoButton) {
             undoButton.disabled = undoStack.length === 0 && snapshot() === lastSnapshot;
@@ -1588,6 +1602,9 @@
     enabled: purchaseEnabled.checked,
     price: tripPrice.value,
 },
+                        products: {
+                enabled: productsEnabled.checked,
+            },
             catalog: {
                 enabled: catalog.enabled,
                 position: catalog.position,
@@ -1864,6 +1881,8 @@
     purchaseEnabled.checked = Boolean(purchase.enabled);
     tripPrice.value = purchase.price ?? '';
     purchaseFields.hidden = !purchaseEnabled.checked;
+
+        productsEnabled.checked = Boolean((data.products || {}).enabled);
 
     catalog = normalizeCatalog(data.catalog);
     syncCatalogControls();
@@ -2648,6 +2667,10 @@
 tripPrice.addEventListener('input', () => {
     markChanged();
 });
+
+    productsEnabled.addEventListener('change', () => {
+        markChanged();
+    });
 
     catalogEnabled.addEventListener('change', () => {
         catalog.enabled = catalogEnabled.checked;

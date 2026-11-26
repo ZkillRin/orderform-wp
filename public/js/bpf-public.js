@@ -22,6 +22,66 @@
         });
     }
 
+        var productsSection = document.querySelector('.bpf-public-products');
+    var payButton = document.querySelector('.bpf-public-form .bpf-preview-submit');
+
+    function formatMoney(amount) {
+        return '$' + amount.toLocaleString('es-MX', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }) + ' MXN';
+    }
+
+    function updateProductsTotal() {
+        var total = 0;
+        var hasProducts = false;
+        var totalBox = productsSection.querySelector('.bpf-products-total');
+        var totalValue = productsSection.querySelector('[data-products-total]');
+
+        productsSection.querySelectorAll('.bpf-product-card').forEach(function (card) {
+            var checkbox = card.querySelector('.bpf-product-select input');
+
+            if (!checkbox || !checkbox.checked) {
+                return;
+            }
+
+            var quantityInput = card.querySelector('.bpf-product-quantity input');
+            var quantity = quantityInput ? parseInt(quantityInput.value, 10) : 1;
+
+            if (!(quantity >= 1)) {
+                quantity = 1;
+            }
+
+            total += (parseFloat(checkbox.getAttribute('data-price')) || 0) * quantity;
+            hasProducts = true;
+        });
+
+        total = Math.round(total * 100) / 100;
+
+        if (totalBox) {
+            totalBox.hidden = !hasProducts;
+        }
+
+        if (totalValue) {
+            totalValue.textContent = formatMoney(total);
+        }
+
+        if (payButton) {
+            var payLabel = payButton.getAttribute('data-pay-label');
+            var defaultLabel = payButton.getAttribute('data-default-label');
+
+            if (payLabel && defaultLabel) {
+                payButton.textContent = hasProducts ? payLabel : defaultLabel;
+            }
+        }
+    }
+
+    if (productsSection) {
+        productsSection.addEventListener('change', updateProductsTotal);
+        productsSection.addEventListener('input', updateProductsTotal);
+        updateProductsTotal();
+    }
+
     var form = document.querySelector('.bpf-public-form');
 
     if (!form || !window.fetch || !window.FormData) {

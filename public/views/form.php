@@ -32,6 +32,8 @@ $purchase_settings = isset($schema['settings']['purchase'])
 
 $purchase_enabled = !empty($purchase_settings['enabled']);
 
+$products_enabled = !empty($schema['settings']['products']['enabled']);
+
 $purchase_price = isset($purchase_settings['price'])
     ? (float) $purchase_settings['price']
     : 0;
@@ -401,8 +403,7 @@ $question_number = 0;
                         <?php endforeach; ?>
                     <?php endforeach; ?>
 
-                    <?php if ($purchase_enabled && !empty($products)) : ?>
-
+<?php if (($purchase_enabled || $products_enabled) && !empty($products)) : ?>
                         <section class="bpf-public-products">
 
                             <div class="bpf-products-heading">
@@ -475,9 +476,10 @@ $question_number = 0;
 
                                                     <input
                                                         type="checkbox"
-                                                        name="selected_products[]"
+                                                                                                              name="selected_products[]"
                                                         value="<?php echo esc_attr($product->id); ?>"
-                                                    >
+                                                        data-price="<?php echo esc_attr(number_format((float) $product->price, 2, '.', '')); ?>"
+                                                        >
 
                                                     <span>
                                                         <?php esc_html_e('Agregar producto', 'bakpak-forms'); ?>
@@ -505,6 +507,19 @@ $question_number = 0;
 
                                     <?php endforeach; ?>
 
+                                                              </div>
+                            </div>
+
+                            <div class="bpf-products-summary">
+                                <p class="bpf-products-notice">
+                                    Los productos que agregues se pagan en Mercado Pago
+                                    mediante el botón “Continuar al pago”. Si no agregas
+                                    ningún producto, tu respuesta se envía sin pago.
+                                </p>
+
+                                <div class="bpf-products-total" hidden>
+                                    Total a pagar por productos:
+                                    <strong data-products-total>$0.00 MXN</strong>
                                 </div>
                             </div>
 
@@ -513,7 +528,7 @@ $question_number = 0;
                     <?php endif; ?>
 
                     <?php
-                    if ($catalog_position === 'bottom') {
+                    if ($catalog_position === 'bottom') { 
                         require BPF_PLUGIN_DIR . 'public/views/price-list.php';
                     }
                     ?>
@@ -534,7 +549,12 @@ $question_number = 0;
 
                     <div class="bpf-public-error bpf-public-feedback" role="alert" hidden></div>
 
-                    <button type="submit" class="bpf-preview-submit">
+                    <button
+                        type="submit"
+                        class="bpf-preview-submit"
+                        data-default-label="<?php echo esc_attr($submit_label); ?>"
+                        data-pay-label="Continuar al pago"
+                    >
                         <?php echo esc_html($submit_label); ?>
                     </button>
 

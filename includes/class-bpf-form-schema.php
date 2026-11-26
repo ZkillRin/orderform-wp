@@ -435,9 +435,13 @@ if ($purchase_enabled) {
             $used_ids
         );
 
-        if (is_wp_error($catalog)) {
+         if (is_wp_error($catalog)) {
             return $catalog;
         }
+
+        $products_enabled = isset($settings['products'])
+            && is_array($settings['products'])
+            && !empty($settings['products']['enabled']);
 
         return array(
             'schema_version' => self::VERSION,
@@ -452,6 +456,9 @@ if ($purchase_enabled) {
                         'price' => $purchase_price,
                     ),
                     'catalog' => $catalog,
+                    'products' => array(
+                        'enabled' => $products_enabled,
+                    ),
             ),
             'sections' => $normalized_sections,
         );

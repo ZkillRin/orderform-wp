@@ -59,8 +59,9 @@ class BPF_Public
         $products = array();
 
         $purchase_enabled = !empty($schema['settings']['purchase']['enabled']);
+        $products_enabled = !empty($schema['settings']['products']['enabled']);
 
-        if ($purchase_enabled) {
+        if ($purchase_enabled || $products_enabled) {
         $products = BPF_Product_Repository::get_all(false);
         }
 
@@ -71,7 +72,7 @@ class BPF_Public
         if (get_query_var('bpf_thanks')) {
     $order = null;
 
-    if ($purchase_enabled) {
+        if ($purchase_enabled || isset($_GET['bpf_order_id'])) {
         $order_id_raw = isset($_GET['bpf_order_id'])
     ? wp_unslash($_GET['bpf_order_id'])
     : '';
