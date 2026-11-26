@@ -1363,3 +1363,133 @@
         max-width: 100%;
     }
 }
+
+/* ---------- Lista de precios ---------- */
+
+.bpf-editor .bpf-catalog-settings {
+    margin: 24px 56px 0;
+    padding: 22px;
+    border: 1px solid var(--bpf-line);
+    border-radius: var(--bpf-radius);
+    background: #fafafb;
+}
+
+.bpf-editor .bpf-catalog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.bpf-editor .bpf-catalog-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.bpf-editor .bpf-catalog-description,
+.bpf-editor .bpf-catalog-note {
+    margin: 5px 0 0;
+    color: var(--bpf-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.bpf-editor .bpf-catalog-fields {
+    padding-top: 18px;
+    border-top: 1px solid var(--bpf-line);
+}
+
+.bpf-editor .bpf-catalog-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.bpf-editor .bpf-catalog-option-title {
+    flex: 1 1 260px;
+}
+
+.bpf-editor .bpf-catalog-option-position {
+    flex: 0 1 260px;
+}
+
+.bpf-editor .bpf-catalog-option-title input,
+.bpf-editor .bpf-catalog-option-position select {
+    width: 100%;
+    max-width: none;
+}
+
+.bpf-editor .bpf-catalog-columns,
+.bpf-editor .bpf-catalog-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
+    gap: 10px;
+    align-items: center;
+}
+
+.bpf-editor .bpf-catalog-columns {
+    margin-bottom: 6px;
+    color: var(--bpf-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.bpf-editor .bpf-catalog-items {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.bpf-editor .bpf-catalog-row input {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+.bpf-editor .bpf-catalog-row .bpf-catalog-original {
+    color: #b3261e;
+}
+
+.bpf-editor .bpf-catalog-add {
+    margin-top: 12px;
+    padding: 8px 14px;
+    border: 1px dashed var(--bpf-line);
+    border-radius: 10px;
+    background: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.bpf-editor .bpf-catalog-add:hover {
+    border-color: #1f3d36;
+}
+
+@media (max-width: 782px) {
+    .bpf-editor .bpf-catalog-settings {
+        margin: 20px 20px 0;
+        padding: 16px;
+    }
+
+    .bpf-editor .bpf-catalog-header {
+        flex-direction: column;
+    }
+
+    .bpf-editor .bpf-catalog-columns {
+        display: none;
+    }
+
+    .bpf-editor .bpf-catalog-row {
+        grid-template-columns: 1fr 1fr 36px;
+        padding: 10px;
+        border: 1px solid var(--bpf-line);
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    .bpf-editor .bpf-catalog-row .bpf-catalog-name {
+        grid-column: 1 / -1;
+    }
+}

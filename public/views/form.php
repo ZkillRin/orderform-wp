@@ -44,6 +44,14 @@ $service_fee_estimate = $service_fee_config
     ? BPF_Public_Submission::service_fee_for($purchase_price)
     : 0;
 
+$catalog = isset($schema['settings']['catalog']) && is_array($schema['settings']['catalog'])
+    ? $schema['settings']['catalog']
+    : array();
+
+$catalog_position = isset($catalog['position']) && $catalog['position'] === 'bottom'
+    ? 'bottom'
+    : 'top';
+
 $sections = isset($schema['sections']) && is_array($schema['sections'])
     ? $schema['sections']
     : array();
@@ -167,6 +175,12 @@ $question_number = 0;
                         </section>
 
                     <?php endif; ?>
+
+                    <?php
+                    if ($catalog_position === 'top') {
+                        require BPF_PLUGIN_DIR . 'public/views/price-list.php';
+                    }
+                    ?>
 
                     <?php foreach ($sections as $section) : ?>
                         <?php
@@ -497,6 +511,12 @@ $question_number = 0;
                         </section>
 
                     <?php endif; ?>
+
+                    <?php
+                    if ($catalog_position === 'bottom') {
+                        require BPF_PLUGIN_DIR . 'public/views/price-list.php';
+                    }
+                    ?>
 
                     <?php
                     if ($purchase_enabled) {

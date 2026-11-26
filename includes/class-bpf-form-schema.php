@@ -12,6 +12,7 @@ class BPF_Form_Schema
     const MAX_OPTIONS = 100;
     const MAX_FILE_SIZE_MB = 10;
     const MAX_FILES = 1;
+    const MAX_CATALOG_ITEMS = 50;
 
     public static function sanitize_rich_text($content)
     {
@@ -108,6 +109,114 @@ class BPF_Form_Schema
         );
     }
 
+    public static function default_catalog()
+    {
+        return array(
+            'enabled' => false,
+            'position' => 'top',
+            'title' => '',
+            'items' => array(),
+        );
+    }
+
+    private static function normalize_money($value)
+    {
+        if (!is_scalar($value)) {
+            return '';
+        }
+
+        $value = trim((string) $value);
+
+        if (
+            $value === '' ||
+            !preg_match('/^\d+(?:\.\d{1,2})?$/', $value) ||
+            (float) $value > 99999999.99
+        ) {
+            return '';
+        }
+
+        return number_format((float) $value, 2, '.', '');
+    }
+
+    /**
+     * Informative price list shown on the public form.
+     * It is independent from the purchase / Mercado Pago settings.
+     */
+    private static function normalize_catalog($catalog, &$used_ids)
+    {
+        $normalized = self::default_catalog();
+
+        if (!is_array($catalog)) {
+            return $normalized;
+        }
+
+        $normalized['enabled'] = !empty($catalog['enabled']);
+
+        $position = isset($catalog['position'])
+            ? sanitize_key($catalog['position'])
+            : 'top';
+
+        $normalized['position'] = in_array($position, array('top', 'bottom'), true)
+            ? $position
+            : 'top';
+
+        $normalized['title'] = isset($catalog['title']) && is_scalar($catalog['title'])
+            ? sanitize_text_field((string) $catalog['title'])
+            : '';
+
+        $items = isset($catalog['items']) && is_array($catalog['items'])
+            ? array_values($catalog['items'])
+            : array();
+
+        if (count($items) > self::MAX_CATALOG_ITEMS) {
+            return new WP_Error(
+                'bpf_too_many_catalog_items',
+                __('The price list contains too many items.', 'bakpak-forms')
+            );
+        }
+
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $name = isset($item['name']) && is_scalar($item['name'])
+                ? sanitize_text_field((string) $item['name'])
+                : '';
+
+            if ($name === '') {
+                continue;
+            }
+
+            $item_id = self::normalize_id(
+                isset($item['id']) ? $item['id'] : '',
+                'price',
+                $used_ids
+            );
+
+            if (is_wp_error($item_id)) {
+                return $item_id;
+            }
+
+            $price = self::normalize_money(
+                isset($item['price']) ? $item['price'] : ''
+            );
+
+                        $discount = self::normalize_money(
+                isset($item['discount']) ? $item['discount'] : ''
+            );
+
+            $normalized['items'][] = array(
+                'id' => $item_id,
+                'name' => $name,
+                'price' => $price,
+                             'discount' => $discount,
+            );
+        }
+
+        return $normalized;
+    }
+
     public static function default_schema()
     {
         return array(
@@ -118,6 +227,7 @@ class BPF_Form_Schema
                     'title' => '',
                     'description' => '',
                 ),
+                'catalog' => self::default_catalog(),
             ),
             'sections' => array(),
         );
@@ -320,6 +430,15 @@ if ($purchase_enabled) {
             );
         }
 
+        $catalog = self::normalize_catalog(
+            isset($settings['catalog']) ? $settings['catalog'] : array(),
+            $used_ids
+        );
+
+        if (is_wp_error($catalog)) {
+            return $catalog;
+        }
+
         return array(
             'schema_version' => self::VERSION,
             'settings' => array(
@@ -332,6 +451,7 @@ if ($purchase_enabled) {
                         'enabled' => $purchase_enabled,
                         'price' => $purchase_price,
                     ),
+                    'catalog' => $catalog,
             ),
             'sections' => $normalized_sections,
         );

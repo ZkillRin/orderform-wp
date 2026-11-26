@@ -298,6 +298,100 @@ $trip_price = isset($purchase_settings['price'])
 
 </section>
 
+<?php
+$catalog_settings = isset($schema['settings']['catalog']) && is_array($schema['settings']['catalog'])
+    ? $schema['settings']['catalog']
+    : array();
+
+$catalog_enabled = !empty($catalog_settings['enabled']);
+$catalog_title = isset($catalog_settings['title']) ? $catalog_settings['title'] : '';
+$catalog_position = isset($catalog_settings['position']) && $catalog_settings['position'] === 'bottom'
+    ? 'bottom'
+    : 'top';
+?>
+
+<section class="bpf-catalog-settings" id="bpf-catalog-settings">
+
+    <div class="bpf-catalog-header">
+        <div>
+            <h3 class="bpf-catalog-title">
+                <?php esc_html_e('Lista de precios', 'bakpak-forms'); ?>
+            </h3>
+
+            <p class="bpf-catalog-description">
+                <?php esc_html_e('Muestra artículos con su precio dentro del formulario. Es solo informativa y funciona aunque no actives las compras con Mercado Pago.', 'bakpak-forms'); ?>
+            </p>
+        </div>
+
+        <label class="bpf-switch">
+            <input
+                type="checkbox"
+                id="bpf-catalog-enabled"
+                <?php checked($catalog_enabled); ?>
+            >
+            <span class="bpf-switch-track"></span>
+            <span class="bpf-switch-text">
+                <?php esc_html_e('Mostrar precios', 'bakpak-forms'); ?>
+            </span>
+        </label>
+    </div>
+
+    <div
+        class="bpf-catalog-fields"
+        id="bpf-catalog-fields"
+        <?php echo $catalog_enabled ? '' : 'hidden'; ?>
+    >
+
+        <div class="bpf-catalog-options">
+            <div class="bpf-field bpf-catalog-option-title">
+                <label class="bpf-field-label" for="bpf-catalog-title">
+                    <?php esc_html_e('Título (opcional)', 'bakpak-forms'); ?>
+                </label>
+                <input
+                    type="text"
+                    id="bpf-catalog-title"
+                    maxlength="120"
+                    placeholder="Ej. Precios"
+                    value="<?php echo esc_attr($catalog_title); ?>"
+                >
+            </div>
+
+            <div class="bpf-field bpf-catalog-option-position">
+                <label class="bpf-field-label" for="bpf-catalog-position">
+                    <?php esc_html_e('Posición', 'bakpak-forms'); ?>
+                </label>
+                <select id="bpf-catalog-position">
+                    <option value="top" <?php selected($catalog_position, 'top'); ?>>
+                        <?php esc_html_e('Al inicio del formulario', 'bakpak-forms'); ?>
+                    </option>
+                    <option value="bottom" <?php selected($catalog_position, 'bottom'); ?>>
+                        <?php esc_html_e('Al final del formulario', 'bakpak-forms'); ?>
+                    </option>
+                </select>
+            </div>
+        </div>
+
+        <div class="bpf-catalog-columns" aria-hidden="true">
+            <span><?php esc_html_e('Artículo', 'bakpak-forms'); ?></span>
+            <span><?php esc_html_e('Precio', 'bakpak-forms'); ?></span>
+            <span><?php esc_html_e('Descuento (MXN)', 'bakpak-forms'); ?></span>
+            <span></span>
+        </div>
+
+        <div class="bpf-catalog-items" id="bpf-catalog-items"></div>
+
+        <button type="button" class="bpf-catalog-add" id="bpf-catalog-add">
+            + <?php esc_html_e('Agregar artículo', 'bakpak-forms'); ?>
+        </button>
+
+        <p class="bpf-catalog-note">
+            <?php esc_html_e('Si pones un descuento, el precio se muestra tachado en rojo y junto a él el precio final (precio − descuento, mínimo $0).', 'bakpak-forms'); ?>
+        </p>
+
+    </div>
+
+</section>
+
 
             <noscript>
                 <p class="bpf-cover">

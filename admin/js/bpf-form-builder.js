@@ -9,6 +9,12 @@
     const purchaseEnabled = document.getElementById('bpf-purchase-enabled');
     const purchaseFields = document.getElementById('bpf-purchase-fields');
     const tripPrice = document.getElementById('bpf-trip-price');
+    const catalogEnabled = document.getElementById('bpf-catalog-enabled');
+    const catalogFields = document.getElementById('bpf-catalog-fields');
+    const catalogTitle = document.getElementById('bpf-catalog-title');
+    const catalogPosition = document.getElementById('bpf-catalog-position');
+    const catalogItemsBox = document.getElementById('bpf-catalog-items');
+    const catalogAddButton = document.getElementById('bpf-catalog-add');
     const descriptionEditor = document.getElementById('bpf-form-description');
 
     if (
@@ -20,7 +26,13 @@
     !descriptionEditor ||
     !purchaseEnabled ||
     !purchaseFields ||
-    !tripPrice
+    !tripPrice ||
+    !catalogEnabled ||
+    !catalogFields ||
+    !catalogTitle ||
+    !catalogPosition ||
+    !catalogItemsBox ||
+    !catalogAddButton
 ) {
     return;
 }
@@ -302,6 +314,94 @@
     purchaseEnabled.checked = Boolean(schema.settings.purchase.enabled);
     tripPrice.value = schema.settings.purchase.price ?? '';
     purchaseFields.hidden = !purchaseEnabled.checked;
+
+    // ---- Lista de precios (informativa, independiente de compras) ----
+    const normalizeCatalog = (raw) => {
+        const data = raw && typeof raw === 'object' ? raw : {};
+
+        return {
+            enabled: Boolean(data.enabled),
+            position: data.position === 'bottom' ? 'bottom' : 'top',
+            title: typeof data.title === 'string' ? data.title : '',
+            items: (Array.isArray(data.items) ? data.items : []).map((item) => ({
+                id: item && item.id ? String(item.id) : createId('price'),
+                name: item && item.name ? String(item.name) : '',
+                price: item && item.price !== undefined && item.price !== null ? String(item.price) : '',
+                discount: item && item.discount !== undefined && item.discount !== null
+                    ? String(item.discount)
+                    : '',
+            })),
+        };
+    };
+
+    let catalog = normalizeCatalog(schema.settings.catalog);
+
+    const CATALOG_MAX_ITEMS = 50;
+
+    const renderCatalog = () => {
+        catalogItemsBox.replaceChildren();
+
+        catalog.items.forEach((item) => {
+            const row = el('div', 'bpf-catalog-row');
+
+            const name = el('input', 'bpf-catalog-name');
+            name.type = 'text';
+            name.maxLength = 160;
+            name.placeholder = 'Ej. Camisa Camino Turquesa';
+            name.value = item.name;
+            name.setAttribute('aria-label', 'Nombre del artículo');
+            name.addEventListener('input', () => {
+                item.name = name.value;
+                markChanged();
+            });
+
+            const price = el('input', 'bpf-catalog-price');
+            price.type = 'number';
+            price.min = '0';
+            price.step = '0.01';
+            price.placeholder = '700';
+            price.value = item.price;
+            price.setAttribute('aria-label', 'Precio');
+            price.addEventListener('input', () => {
+                item.price = price.value;
+                markChanged();
+            });
+
+            const original = el('input', 'bpf-catalog-original');
+            original.type = 'number';
+            original.min = '0';
+            original.step = '0.01';
+            original.placeholder = '200 (opcional)';
+            original.value = item.discount;
+            original.setAttribute('aria-label', 'Descuento (MXN)');
+            original.addEventListener('input', () => {
+                item.discount = original.value;
+                markChanged();
+            });
+
+            const remove = iconButton('trash', 'Eliminar artículo', () => {
+                beforeChange();
+                catalog.items = catalog.items.filter((candidate) => candidate.id !== item.id);
+                renderCatalog();
+                markChanged();
+            }, 'is-danger');
+
+            row.append(name, price, original, remove);
+            catalogItemsBox.appendChild(row);
+        });
+
+        catalogAddButton.disabled = catalog.items.length >= CATALOG_MAX_ITEMS;
+    };
+
+    const syncCatalogControls = () => {
+        catalogEnabled.checked = catalog.enabled;
+        catalogFields.hidden = !catalog.enabled;
+        catalogTitle.value = catalog.title;
+        catalogPosition.value = catalog.position;
+        renderCatalog();
+    };
+
+    syncCatalogControls();
 
     const questions = schema.sections.flatMap((section) =>
         Array.isArray(section.questions) ? section.questions : []
@@ -1270,6 +1370,7 @@
         enabled: purchaseEnabled.checked,
         price: tripPrice.value,
     },
+    catalog,
 });
 
     const updateHistoryButtons = () => {
@@ -1487,6 +1588,19 @@
     enabled: purchaseEnabled.checked,
     price: tripPrice.value,
 },
+            catalog: {
+                enabled: catalog.enabled,
+                position: catalog.position,
+                title: catalog.title.trim(),
+                items: catalog.items
+                    .filter((item) => item.name.trim() !== '')
+                    .map((item) => ({
+                        id: item.id,
+                        name: item.name.trim(),
+                        price: item.price,
+                        discount: item.discount,
+                    })),
+            },
         },
         sections: questions.length
             ? [{
@@ -1750,6 +1864,9 @@
     purchaseEnabled.checked = Boolean(purchase.enabled);
     tripPrice.value = purchase.price ?? '';
     purchaseFields.hidden = !purchaseEnabled.checked;
+
+    catalog = normalizeCatalog(data.catalog);
+    syncCatalogControls();
 
     if (!findQuestion(selectedId)) {
         selectedId = null;
@@ -2532,6 +2649,46 @@ tripPrice.addEventListener('input', () => {
     markChanged();
 });
 
+    catalogEnabled.addEventListener('change', () => {
+        catalog.enabled = catalogEnabled.checked;
+        catalogFields.hidden = !catalog.enabled;
+
+        if (catalog.enabled && catalog.items.length === 0) {
+            catalog.items.push({ id: createId('price'), name: '', price: '', discount: '' });
+            renderCatalog();
+        }
+
+        markChanged();
+    });
+
+    catalogTitle.addEventListener('input', () => {
+        catalog.title = catalogTitle.value;
+        markChanged();
+    });
+
+    catalogPosition.addEventListener('change', () => {
+        catalog.position = catalogPosition.value === 'bottom' ? 'bottom' : 'top';
+        markChanged();
+    });
+
+    catalogAddButton.addEventListener('click', () => {
+        if (catalog.items.length >= CATALOG_MAX_ITEMS) {
+            return;
+        }
+
+        beforeChange();
+        catalog.items.push({ id: createId('price'), name: '', price: '', discount: '' });
+        renderCatalog();
+
+        const inputs = catalogItemsBox.querySelectorAll('.bpf-catalog-name');
+
+        if (inputs.length) {
+            inputs[inputs.length - 1].focus();
+        }
+
+        markChanged();
+    });
+
     const buildPreviewHtml = () => {
         const titleHtml = cleanRichText(titleEditor.innerHTML);
         const descriptionHtml = cleanRichText(descriptionEditor.innerHTML);
@@ -2587,6 +2744,28 @@ tripPrice.addEventListener('input', () => {
             return `<article class="bpf-preview-question"><div class="bpf-preview-question-heading"><span>${labelHtml}</span>${requiredMark}</div>${description ? `<div class="bpf-preview-description">${description}</div>` : ''}<div class="bpf-preview-control">${control}</div></article>`;
         }).join('');
 
+        const formatMoney = (value) => {
+            const number = Number(value);
+
+            return Number.isFinite(number)
+                ? number.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : '';
+        };
+
+        const catalogItems = catalog.items.filter((item) => item.name.trim() !== '');
+
+        const catalogHtml = catalog.enabled && catalogItems.length
+            ? `<section class="bpf-price-list bpf-price-list--${catalog.position}">${catalog.title.trim() ? `<h2 class="bpf-price-list-title">${escapeHtml(catalog.title.trim())}</h2>` : ''}<ul class="bpf-price-list-items">${catalogItems.map((item) => {
+                const hasPrice = item.price !== '' && Number.isFinite(Number(item.price));
+                const hasDiscount = hasPrice && item.discount !== '' && Number(item.discount) > 0;
+const finalPrice = hasDiscount
+    ? Math.max(0, Number(item.price) - Number(item.discount))
+    : Number(item.price);
+
+                return `<li class="bpf-price-list-item"><span class="bpf-price-list-name">${escapeHtml(item.name.trim())}</span>${hasPrice ? `<span class="bpf-price-list-values">${hasDiscount ? `<del class="bpf-price-list-old">$${formatMoney(item.price)}</del>` : ''}<strong class="bpf-price-list-current">$${formatMoney(finalPrice)} MXN</strong></span>` : ''}</li>`;
+            }).join('')}</ul></section>`
+            : '';
+
         const purchaseSettings = schema.settings && schema.settings.purchase
     ? schema.settings.purchase
     : {};
@@ -2603,7 +2782,7 @@ const submitLabel = escapeHtml(
             : savedSubmitLabel)
 );
 
-        return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(titleText)}</title><link rel="stylesheet" href="${escapeHtml(config.previewCss)}"></head><body class="bpf-preview-page"><main class="bpf-preview-container"><header class="bpf-preview-header"><h1>${titleHtml || escapeHtml(titleText)}</h1><div class="bpf-preview-header-description">${descriptionHtml}</div></header>${questionHtml}<button type="button" class="bpf-preview-submit">${submitLabel}</button></main></body></html>`;
+        return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(titleText)}</title><link rel="stylesheet" href="${escapeHtml(config.previewCss)}"></head><body class="bpf-preview-page"><main class="bpf-preview-container"><header class="bpf-preview-header"><h1>${titleHtml || escapeHtml(titleText)}</h1><div class="bpf-preview-header-description">${descriptionHtml}</div></header>${catalog.position === 'top' ? catalogHtml : ''}${questionHtml}${catalog.position === 'bottom' ? catalogHtml : ''}<button type="button" class="bpf-preview-submit">${submitLabel}</button></main></body></html>`;
     };
 
     let previewOverlay = null;

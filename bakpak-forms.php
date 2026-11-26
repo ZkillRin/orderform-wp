@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bakpak Forms
  * Description: Create and manage dynamic forms directly from WordPress.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Author: Bakpak
  * Text Domain: bakpak-forms
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BPF_VERSION', '0.1.0');
+define('BPF_VERSION', '0.1.1');
 
 define('BPF_PLUGIN_FILE', __FILE__);
 define('BPF_PLUGIN_DIR', plugin_dir_path(__FILE__));
