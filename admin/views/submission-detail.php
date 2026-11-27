@@ -358,6 +358,19 @@ $icon_clip = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke
                     <?php printf(esc_html__('Submission #%d', 'bakpak-forms'), absint($submission->id)); ?>
                 </h2>
 
+                <?php $triage = BPF_Triage::classify($schema, $responses); ?>
+
+                <?php if ($triage) : ?>
+                    <div class="bpf-triage-box bpf-triage-box-<?php echo esc_attr($triage['level']); ?>">
+                        <span class="bpf-triage bpf-triage-<?php echo esc_attr($triage['level']); ?>">
+                            <i></i><?php echo esc_html('Nivel ' . BPF_Triage::label($triage['level'])); ?>
+                        </span>
+                        <span class="bpf-triage-reasons">
+                            <?php echo esc_html(!empty($triage['reasons']) ? implode(', ', $triage['reasons']) : 'Sin antecedentes médicos'); ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+
                 <div class="bpf-side-row">
                     <span class="bpf-side-key"><?php esc_html_e('Status:', 'bakpak-forms'); ?></span>
                     <span class="bpf-status bpf-tone-<?php echo esc_attr($tone); ?>">

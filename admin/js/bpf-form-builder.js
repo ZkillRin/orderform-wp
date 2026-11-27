@@ -72,6 +72,21 @@
         checkboxes: { name: 'Casillas de verificación', hint: 'Elegir una o varias opciones', icon: 'check' },
         dropdown: { name: 'Lista desplegable', hint: 'Elegir una opción de una lista', icon: 'chevron' },
         file_upload: { name: 'Subir archivo', hint: 'Adjuntar una imagen o un documento', icon: 'upload' },
+        medical_conditions: { name: 'Condiciones médicas', hint: 'Pregunta lista con enfermedades y nivel de protocolo', icon: 'medical' },
+    };
+
+    const MEDICAL_QUESTION = {
+        label: 'Especificar si se cuenta con alguna de las siguientes enfermedades',
+        options: [
+            'Hipertensión',
+            'Diabetes',
+            'Epilepsia',
+            'Problemas cardiacos',
+            'Lesiones de columna',
+            'Enfermedades neuronales',
+            'Otro tratamiento',
+            'Ninguna',
+        ],
     };
 
     const CHOICE_TYPES = ['multiple_choice', 'checkboxes', 'dropdown'];
@@ -108,6 +123,7 @@
         down: '<path d="M6 9l6 6 6-6"/>',
         grip: '<circle cx="9" cy="6" r="1.4" fill="currentColor"/><circle cx="15" cy="6" r="1.4" fill="currentColor"/><circle cx="9" cy="12" r="1.4" fill="currentColor"/><circle cx="15" cy="12" r="1.4" fill="currentColor"/><circle cx="9" cy="18" r="1.4" fill="currentColor"/><circle cx="15" cy="18" r="1.4" fill="currentColor"/>',
         plus: '<path d="M12 5v14M5 12h14"/>',
+        medical: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>',
         close: '<path d="M6 6l12 12M18 6L6 18"/>',
         image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/>',
         back: '<path d="M15 6l-6 6 6 6"/>',
@@ -426,11 +442,14 @@
 
     const sectionId = (schema.sections[0] && schema.sections[0].id) || createId('section');
 
-    const makeQuestion = (type) => {
+    const makeQuestion = (requestedType) => {
+        const isMedical = requestedType === 'medical_conditions';
+        const type = isMedical ? 'checkboxes' : requestedType;
+
         const question = {
             id: createId('question'),
             type,
-            label: '',
+            label: isMedical ? MEDICAL_QUESTION.label : '',
             label_html: '',
             description: '',
             description_html: '',
@@ -456,6 +475,17 @@
                     { id: createId('option'), label: 'Opción 1', label_html: '' },
                     { id: createId('option'), label: 'Opción 2', label_html: '' },
                 ],
+            };
+        }
+
+        if (isMedical) {
+            question.required = true;
+            question.settings = {
+                options: MEDICAL_QUESTION.options.map((label) => ({
+                    id: createId('option'),
+                    label,
+                    label_html: '',
+                })),
             };
         }
 

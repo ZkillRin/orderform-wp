@@ -138,10 +138,10 @@ class BPF_Google_Sheets
             return $title;
         }
 
-        $rows = array(self::build_header($questions));
+        $rows = array(self::build_header($questions, $schema));
 
         foreach (array_reverse(BPF_Form_Repository::get_submissions(absint($form->id))) as $submission) {
-            $rows[] = self::build_row($submission, $questions);
+            $rows[] = self::build_row($submission, $questions, $schema);
         }
 
         $cleared = self::request(
@@ -250,10 +250,10 @@ class BPF_Google_Sheets
         $values = array();
 
         if (empty($check['values'])) {
-            $values[] = self::build_header($questions);
+            $values[] = self::build_header($questions, $schema);
         }
 
-        $values[] = self::build_row($submission, $questions);
+        $values[] = self::build_row($submission, $questions, $schema);
 
         $result = self::request(
             'POST',
@@ -318,7 +318,7 @@ class BPF_Google_Sheets
         return $questions;
     }
 
-    private static function build_header($questions)
+    private static function build_header($questions, $schema = array())
     {
         $header = array('#', __('Date', 'bakpak-forms'), __('Status', 'bakpak-forms'));
 
@@ -326,10 +326,15 @@ class BPF_Google_Sheets
             $header[] = self::cell(isset($question['label']) ? $question['label'] : '');
         }
 
+        // Al final para no desplazar las columnas de hojas ya existentes.
+        if (BPF_Triage::classify($schema, array()) !== null) {
+            $header[] = 'Nivel';
+        }
+
         return $header;
     }
 
-    private static function build_row($submission, $questions)
+    private static function build_row($submission, $questions, $schema = array())
     {
         $data = json_decode($submission->response_data, true);
 
@@ -361,6 +366,10 @@ class BPF_Google_Sheets
 
             $answer = isset($data[$question['id']]) ? $data[$question['id']] : null;
             $row[] = self::cell(self::format_answer($question, $answer));
+        }
+
+        if (BPF_Triage::classify($schema, array()) !== null) {
+            $row[] = BPF_Triage::export_label($schema, $data);
         }
 
         return $row;

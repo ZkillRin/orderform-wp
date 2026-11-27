@@ -186,6 +186,12 @@ class BPF_Admin_Forms
 
         $header = array('#', __('Date', 'bakpak-forms'), __('Status', 'bakpak-forms'));
 
+        $has_triage = BPF_Triage::classify($schema, array()) !== null;
+
+        if ($has_triage) {
+            $header[] = 'Nivel';
+        }
+
         foreach ($questions as $question) {
             $header[] = $question['label'];
         }
@@ -225,6 +231,10 @@ $submissions = array_reverse($submissions);
         : $submission->status
 ), 
             );
+
+            if ($has_triage) {
+                $row[] = BPF_Triage::export_label($schema, $data);
+            }
 
             foreach ($questions as $question) {
                 if ($question['type'] === 'file_upload') {

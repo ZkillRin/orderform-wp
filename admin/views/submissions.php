@@ -76,6 +76,8 @@ $status_labels = array(
 
 $rows = array();
 $statuses = array();
+$triage_counts = array('red' => 0, 'yellow' => 0, 'green' => 0);
+$has_triage = false;
 
 foreach ($submissions as $submission) {
     $data = json_decode($submission->response_data, true);
@@ -105,6 +107,13 @@ foreach ($submissions as $submission) {
                 'bpf_access_file_' . absint($file->id)
             ),
         );
+    }
+
+    $triage = BPF_Triage::classify($schema, $data);
+
+    if ($triage) {
+        $has_triage = true;
+        $triage_counts[$triage['level']]++;
     }
 
     $answers = array();
@@ -178,6 +187,7 @@ if (!$purchase_enabled && !empty($submission->order_status)) {
             $submission->submitted_at
         ),
         'status' => $status,
+        'triage' => $triage,
         'object_label' => $object_label,
         'object_tone' => $object_tone,
         'status_label' => isset($status_labels[$status])
@@ -196,6 +206,20 @@ if (!$purchase_enabled && !empty($submission->order_status)) {
         ),
     );
 }
+
+$render_triage = function ($triage) {
+    if (!$triage) {
+        return;
+    }
+    ?>
+    <span
+        class="bpf-triage bpf-triage-<?php echo esc_attr($triage['level']); ?>"
+        title="<?php echo esc_attr(!empty($triage['reasons']) ? implode(', ', $triage['reasons']) : 'Sin antecedentes'); ?>"
+    >
+        <i></i><?php echo esc_html(BPF_Triage::label($triage['level'])); ?>
+    </span>
+    <?php
+};
 
 $render_pair = function ($label, $text, $full) {
     $is_empty = $text === '';
@@ -251,7 +275,7 @@ wp_enqueue_style(
     file_exists($css_path) ? filemtime($css_path) : '1.0'
 );
 
-$table_colspan = 5 + count($summary_questions);
+$table_colspan = 5 + count($summary_questions) + ($has_triage ? 1 : 0);
 ?>
 
 <div class="wrap bpf-resp bpf-view-cards" id="bpf-resp">
@@ -300,6 +324,20 @@ echo esc_html(
             <?php endforeach; ?>
         </div>
 
+        <?php if ($has_triage) : ?>
+            <div class="bpf-levels" id="bpf-levels">
+                <button type="button" class="bpf-level is-active" data-level="all">
+                    <?php esc_html_e('All levels', 'bakpak-forms'); ?>
+                </button>
+                <?php foreach (array('red', 'yellow', 'green') as $level_key) : ?>
+                    <button type="button" class="bpf-level bpf-level-<?php echo esc_attr($level_key); ?>" data-level="<?php echo esc_attr($level_key); ?>">
+                        <i></i><?php echo esc_html(BPF_Triage::label($level_key)); ?>
+                        <span class="bpf-tab-count"><?php echo absint($triage_counts[$level_key]); ?></span>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
         <div class="bpf-toolbar">
             <div class="bpf-search">
                 <?php echo $icon_search; ?>
@@ -314,6 +352,9 @@ echo esc_html(
             <select class="bpf-select" id="bpf-sort" aria-label="<?php esc_attr_e('Sort', 'bakpak-forms'); ?>">
                 <option value="desc"><?php esc_html_e('Newest first', 'bakpak-forms'); ?></option>
                 <option value="asc"><?php esc_html_e('Oldest first', 'bakpak-forms'); ?></option>
+                <?php if ($has_triage) : ?>
+                    <option value="risk"><?php esc_html_e('Severity (red first)', 'bakpak-forms'); ?></option>
+                <?php endif; ?>
             </select>
 
             <div class="bpf-segment" id="bpf-view-switch">
@@ -355,9 +396,13 @@ echo esc_html(
                     data-id="<?php echo absint($row['id']); ?>"
                     data-ts="<?php echo absint($row['timestamp']); ?>"
                     data-status="<?php echo esc_attr($row['status']); ?>"
+                    data-level="<?php echo esc_attr($row['triage'] ? $row['triage']['level'] : ''); ?>"
+                    data-rank="<?php echo absint($row['triage'] ? BPF_Triage::rank($row['triage']['level']) : 0); ?>"
                 >
                     <div class="bpf-r-head">
                         <span class="bpf-r-id">#<?php echo absint($row['id']); ?></span>
+
+                        <?php $render_triage($row['triage']); ?>
 
                         <span class="bpf-status bpf-tone-<?php echo esc_attr($status_tone($row['status'])); ?>">
                             <i></i><?php echo esc_html($row['status_label']); ?>
@@ -428,6 +473,9 @@ echo esc_html(
                 <thead>
                     <tr>
                         <th style="width: 70px;">#</th>
+                        <?php if ($has_triage) : ?>
+                            <th style="width: 100px;"><?php esc_html_e('Level', 'bakpak-forms'); ?></th>
+                        <?php endif; ?>
                         <th style="width: 180px;"><?php esc_html_e('Date', 'bakpak-forms'); ?></th>
                         <th style="width: 120px;"><?php esc_html_e('Status', 'bakpak-forms'); ?></th>
 
@@ -446,9 +494,15 @@ echo esc_html(
                         data-id="<?php echo absint($row['id']); ?>"
                         data-ts="<?php echo absint($row['timestamp']); ?>"
                         data-status="<?php echo esc_attr($row['status']); ?>"
+                        data-level="<?php echo esc_attr($row['triage'] ? $row['triage']['level'] : ''); ?>"
+                        data-rank="<?php echo absint($row['triage'] ? BPF_Triage::rank($row['triage']['level']) : 0); ?>"
                     >
                         <tr class="bpf-t-row">
                             <td><strong>#<?php echo absint($row['id']); ?></strong></td>
+
+                            <?php if ($has_triage) : ?>
+                                <td><?php $render_triage($row['triage']); ?></td>
+                            <?php endif; ?>
 
                             <td><?php echo esc_html($row['date']); ?></td>
 
@@ -544,7 +598,8 @@ echo esc_html(
                 var cards = Array.prototype.slice.call(cardsWrap.querySelectorAll('.bpf-r-card'));
                 var groups = Array.prototype.slice.call(table.querySelectorAll('.bpf-t-group'));
                 var texts = {};
-                var state = { status: 'all', term: '', expanded: false };
+                var state = { status: 'all', level: 'all', term: '', expanded: false };
+                var levelButtons = Array.prototype.slice.call(document.querySelectorAll('#bpf-levels .bpf-level'));
 
                 cards.forEach(function (card) {
                     texts[card.getAttribute('data-id')] = card.textContent.toLowerCase().replace(/\s+/g, ' ');
@@ -553,7 +608,8 @@ echo esc_html(
                 function matches(item) {
                     var statusOk = state.status === 'all' || item.getAttribute('data-status') === state.status;
                     var termOk = state.term === '' || texts[item.getAttribute('data-id')].indexOf(state.term) !== -1;
-                    return statusOk && termOk;
+                    var levelOk = state.level === 'all' || item.getAttribute('data-level') === state.level;
+                    return statusOk && termOk && levelOk;
                 }
 
                 function apply() {
@@ -578,6 +634,7 @@ echo esc_html(
                 }
 
                 function sortItems() {
+                    var byRisk = sortSelect.value === 'risk';
                     var dir = sortSelect.value === 'asc' ? 1 : -1;
 
                     function compare(a, b) {
@@ -586,6 +643,16 @@ echo esc_html(
         pending: 1,
         rejected: 2
     };
+
+    if (byRisk) {
+        var rankDiff = Number(b.getAttribute('data-rank')) - Number(a.getAttribute('data-rank'));
+
+        if (rankDiff !== 0) {
+            return rankDiff;
+        }
+
+        return Number(b.getAttribute('data-ts')) - Number(a.getAttribute('data-ts'));
+    }
 
     var statusA = a.getAttribute('data-status');
     var statusB = b.getAttribute('data-status');
@@ -663,6 +730,16 @@ echo esc_html(
                         state.status = tab.getAttribute('data-status');
                         tabs.forEach(function (other) {
                             other.classList.toggle('is-active', other === tab);
+                        });
+                        apply();
+                    });
+                });
+
+                levelButtons.forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        state.level = button.getAttribute('data-level');
+                        levelButtons.forEach(function (other) {
+                            other.classList.toggle('is-active', other === button);
                         });
                         apply();
                     });
