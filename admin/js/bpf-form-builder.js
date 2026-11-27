@@ -2661,6 +2661,12 @@
 
     purchaseEnabled.addEventListener('change', () => {
     purchaseFields.hidden = !purchaseEnabled.checked;
+
+    // Compras y carrusel son modos distintos: activar uno apaga el otro.
+    if (purchaseEnabled.checked) {
+        productsEnabled.checked = false;
+    }
+
     markChanged();
 });
 
@@ -2669,6 +2675,11 @@ tripPrice.addEventListener('input', () => {
 });
 
     productsEnabled.addEventListener('change', () => {
+        if (productsEnabled.checked) {
+            purchaseEnabled.checked = false;
+            purchaseFields.hidden = true;
+        }
+
         markChanged();
     });
 

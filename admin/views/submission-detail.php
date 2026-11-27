@@ -146,13 +146,10 @@ if ($purchase_enabled) {
         $tone = 'new';
     }
 } else {
-    $status = trim((string) $submission->status);
+    // El formulario siempre es "Recibido"; el pago del objeto se muestra aparte.
+    $status = 'received';
 
-    if ($status === '') {
-        $status = 'received';
-    }
-
-    $status_key = strtolower($status);
+    $status_key = 'received';
     $tone = 'muted';
 
     if (in_array($status_key, array('new', 'pending', 'unread', 'received'), true)) {
@@ -364,9 +361,66 @@ $icon_clip = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke
                 <div class="bpf-side-row">
                     <span class="bpf-side-key"><?php esc_html_e('Status:', 'bakpak-forms'); ?></span>
                     <span class="bpf-status bpf-tone-<?php echo esc_attr($tone); ?>">
-                    <i></i><?php echo esc_html($status); ?>
+                    <i></i><?php echo esc_html(!$purchase_enabled ? 'Recibido' : $status); ?>
                     </span>
                 </div>
+
+                <?php
+                $detail_order = !$purchase_enabled
+                    ? BPF_Order_Repository::get_by_submission_id(absint($submission->id))
+                    : null;
+
+                if ($detail_order) :
+                    $d_state = $detail_order->status;
+                    $d_paid_id = !empty($detail_order->payment_id);
+
+                    if ($d_state === 'paid') {
+                        $d_label = 'Pagado'; $d_tone = 'done';
+                    } elseif ($d_state === 'refunded') {
+                        $d_label = 'Reembolsado'; $d_tone = 'muted';
+                    } elseif ($d_state === 'pending' && !$d_paid_id) {
+                        $d_label = 'Sin pagar'; $d_tone = 'bad';
+                    } elseif ($d_state === 'pending') {
+                        $d_label = 'Confirmando pago'; $d_tone = 'new';
+                    } else {
+                        $d_label = 'Rechazado'; $d_tone = 'bad';
+                    }
+                ?>
+                    <div class="bpf-side-row">
+                        <span class="bpf-side-key">Objeto:</span>
+                        <span class="bpf-status bpf-tone-<?php echo esc_attr($d_tone); ?>">
+                            <i></i><?php echo esc_html($d_label); ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+
+                <?php
+                if (!empty($detail_order)) :
+                    $detail_items = BPF_Order_Repository::get_items($detail_order->id);
+                ?>
+                    <div class="bpf-side-row" style="display:block;">
+                        <span class="bpf-side-key">Objetos elegidos:</span>
+                        <?php if (empty($detail_items)) : ?>
+                            <div class="bpf-side-val">Ninguno</div>
+                        <?php else : ?>
+                            <?php foreach ($detail_items as $d_item) : ?>
+                                <div class="bpf-side-val" style="margin-top:6px;">
+                                    <?php echo esc_html($d_item->item_name); ?>
+                                    × <?php echo absint($d_item->quantity); ?>
+                                    — $<?php echo esc_html(number_format_i18n((float) $d_item->line_total, 2)); ?>
+                                </div>
+                            <?php endforeach; ?>
+                            <div class="bpf-side-val" style="margin-top:8px;font-weight:700;">
+                                Total: $<?php echo esc_html(number_format_i18n((float) $detail_order->total, 2)); ?> MXN
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php elseif (!$purchase_enabled) : ?>
+                    <div class="bpf-side-row">
+                        <span class="bpf-side-key">Objetos elegidos:</span>
+                        <span class="bpf-side-val">Ninguno</span>
+                    </div>
+                <?php endif; ?>
 
                 <div class="bpf-side-row">
                     <span class="bpf-side-key"><?php esc_html_e('Date:', 'bakpak-forms'); ?></span>

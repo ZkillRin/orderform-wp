@@ -84,11 +84,5 @@ class BPF_Reconciler
             'expired'
         );
 
-        if ($updated === 1) {
-            BPF_Form_Repository::update_submission_status(
-                absint($local_order->submission_id),
-                'rejected'
-            );
-        }
     }
 }

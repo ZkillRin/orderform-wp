@@ -21,6 +21,18 @@ class BPF_Order_Repository
         return $wpdb->prefix . 'bpf_order_items';
     }
 
+    public static function get_by_submission_id($submission_id)
+    {
+        global $wpdb;
+
+        return $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM " . self::table() . " WHERE submission_id = %d ORDER BY id DESC LIMIT 1",
+                absint($submission_id)
+            )
+        );
+    }
+
     public static function get_by_id($order_id)
     {
         global $wpdb;

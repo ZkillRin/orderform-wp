@@ -48,6 +48,13 @@ if (!empty($order) && !empty($order->id)) {
     }
 }
 
+$whatsapp_number = '5218115249689'; // +52 1 81 1524 9689
+
+$form_schema_check = BPF_Form_Schema::validate($form->form_schema);
+$purchase_on = !is_wp_error($form_schema_check)
+    && is_array($form_schema_check)
+    && !empty($form_schema_check['settings']['purchase']['enabled']);
+
 $has_order = !empty($order);
 $is_paid = $has_order && $order->status === 'paid';
 $is_failed = $has_order && in_array($order->status, array('failed', 'cancelled', 'expired'), true);
@@ -55,6 +62,14 @@ $is_refunded = $has_order && $order->status === 'refunded';
 $has_payment = $has_order && !empty($order->payment_id);
 $is_abandoned = $has_order && !$is_paid && !$is_failed && !$is_refunded && !$has_payment;
 $is_pending = $has_order && !$is_paid && !$is_failed && !$is_refunded && $has_payment;
+
+// Orden de objetos (no cobro de inscripción): el formulario ya quedó guardado.
+$form_saved_only = $has_order && !$purchase_on && ($is_abandoned || $is_failed);
+
+$whatsapp_text = 'Hola, tengo una duda sobre mi registro'
+    . ($has_order ? ' (orden ' . $order->order_number . ')' : '')
+    . ' en ' . $form->title . '.';
+$whatsapp_url = 'https://wa.me/' . $whatsapp_number . '?text=' . rawurlencode($whatsapp_text);
 
 if ($is_paid) {
     $status_label = 'PAGO CONFIRMADO';
@@ -91,7 +106,18 @@ if ($is_paid) {
 
     <section class="bpf-thanks-card">
 
-        <?php if ($is_paid) : ?>
+        <?php if ($form_saved_only) : ?>
+
+            <header class="bpf-thanks-hero">
+                <div class="bpf-thanks-icon">&#10003;</div>
+                <h1>¡Tu formulario fue recibido!</h1>
+                <p>
+                    Tu registro y tus datos quedaron guardados.
+                    Solo no se completó el pago de tus objetos.
+                </p>
+            </header>
+
+        <?php elseif ($is_paid) : ?>
 
             <header class="bpf-thanks-hero">
                 <div class="bpf-thanks-icon">&#10003;</div>
@@ -164,6 +190,23 @@ if ($is_paid) {
         <?php endif; ?>
 
         <div class="bpf-thanks-content">
+
+            <?php if ($form_saved_only) : ?>
+                <div class="bpf-thanks-note">
+                    <strong>¿Qué significa esto?</strong>
+                    <p>
+                        El pago del destino se realiza por transferencia
+                        y se revisa con tu comprobante, que ya recibimos.
+                        Lo único que no se completó fue el pago de tus
+                        objetos con Mercado Pago, por eso aparece como
+                        <b>sin pagar</b>.
+                    </p>
+                    <p>
+                        Si todavía los quieres, puedes intentarlo de nuevo.
+                        Si no, no tienes que hacer nada más.
+                    </p>
+                </div>
+            <?php endif; ?>
 
             <?php if ($has_order) : ?>
 
@@ -249,7 +292,16 @@ if ($is_paid) {
                 class="bpf-thanks-button"
                 href="<?php echo esc_url(home_url('/forms/' . $form->slug . '/')); ?>"
             >
-                <?php echo ($is_abandoned || $is_failed) ? 'Intentar de nuevo' : 'Volver al formulario'; ?>
+                <?php echo ($is_abandoned || $is_failed) ? 'Intentar pagar mis objetos de nuevo' : 'Volver al formulario'; ?>
+            </a>
+
+            <a
+                class="bpf-thanks-whatsapp"
+                href="<?php echo esc_url($whatsapp_url); ?>"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                ¿Dudas? Escríbenos por WhatsApp
             </a>
 
         </div>

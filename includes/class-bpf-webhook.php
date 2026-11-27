@@ -141,7 +141,7 @@ class BPF_Webhook
                 <h1 style="margin:0;">¡Pago confirmado!</h1>
             </div>
             <div style="padding:25px;">
-                <p>Tu pago se ha acreditado correctamente. Gracias por tu compra.</p>
+                <p>Tu pago se ha acreditado correctamente. Gracias por tu compra. También recibimos tu formulario.</p>
                 <p><strong>Número de orden:</strong> ' . $order_number . '</p>
                 <h3>Detalle de tu compra</h3>
                 <table style="width:100%;border-collapse:collapse;">
@@ -365,8 +365,6 @@ class BPF_Webhook
         $submission_id = absint($local_order->submission_id);
 
         if ($local_order->status === 'paid' && $order_status !== 'refunded') {
-            BPF_Form_Repository::update_submission_status($submission_id, 'paid');
-
             return self::ok('Order was already paid.', 'paid', $order['id']);
         }
 
@@ -549,17 +547,6 @@ class BPF_Webhook
 
             if ($updated === 1) {
                 $result = 'changed';
-            }
-        }
-
-        if ($submission_status !== null) {
-            $submission_updated = BPF_Form_Repository::update_submission_status(
-                absint($local_order->submission_id),
-                $submission_status
-            );
-
-            if ($submission_updated === false) {
-                error_log('BPF WEBHOOK: Submission update failed for order ID ' . absint($local_order->id));
             }
         }
 

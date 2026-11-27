@@ -353,7 +353,7 @@ class BPF_Public_Submission
            $saved = BPF_Form_Repository::insert_submission(
             $form_id,
             wp_json_encode($responses),
-            $payment_required ? 'checkout_started' : 'received'
+            'received' // El formulario siempre queda recibido; el pago del objeto vive en la orden.
         );
 
         if (!$saved) {
@@ -499,6 +499,17 @@ class BPF_Public_Submission
                     500
                 );
             }
+        }
+
+        // Correo de "formulario recibido" (con o sin objetos elegidos).
+        // Con inscripción cobrada, el correo llega al confirmarse el pago.
+        if (!$purchase_enabled) {
+            self::send_received_email(
+                $form,
+                $schema,
+                $responses,
+                isset($order_items) && $payment_required ? $order_items : array()
+            );
         }
 
      if (!$payment_required) {
@@ -846,6 +857,85 @@ class BPF_Public_Submission
     private static function thanks_url($form)
     {
         return home_url('/forms/' . $form->slug . '/thanks/');
+    }
+
+    private static function send_received_email($form, $schema, $responses, $order_items)
+    {
+        $recipient = '';
+
+        foreach ($schema['sections'] as $section) {
+            foreach ($section['questions'] as $question) {
+                if (!isset($question['id'], $question['type']) || $question['type'] !== 'email') {
+                    continue;
+                }
+
+                $qid = sanitize_html_class($question['id']);
+                $candidate = isset($responses[$qid]) ? sanitize_email($responses[$qid]) : '';
+
+                if (is_email($candidate)) {
+                    $recipient = $candidate;
+                    break 2;
+                }
+            }
+        }
+
+        if ($recipient === '') {
+            return false; // El formulario no tiene correo: no hay a quién escribir.
+        }
+
+        $rows = '';
+        $total = 0;
+
+        foreach ($order_items as $item) {
+            if (!isset($item['item_type']) || $item['item_type'] !== 'product') {
+                continue;
+            }
+
+            $total += (float) $item['line_total'];
+
+            $rows .= '<tr>'
+                . '<td style="padding:10px;border-bottom:1px solid #eee;">' . esc_html($item['item_name']) . '</td>'
+                . '<td style="padding:10px;border-bottom:1px solid #eee;">' . absint($item['quantity']) . '</td>'
+                . '<td style="padding:10px;border-bottom:1px solid #eee;">$' . number_format((float) $item['line_total'], 2) . ' MXN</td>'
+                . '</tr>';
+        }
+
+        if ($rows !== '') {
+            $objects_html = '<h3>Objetos que elegiste</h3>'
+                . '<p>Tu formulario ya quedó registrado. Los objetos se confirman cuando se acredite el pago en Mercado Pago; '
+                . 'si todavía no pagas, te llegará otro correo al completarlo.</p>'
+                . '<table style="width:100%;border-collapse:collapse;"><thead><tr>'
+                . '<th align="left" style="padding:10px;">Objeto</th>'
+                . '<th align="left" style="padding:10px;">Cantidad</th>'
+                . '<th align="left" style="padding:10px;">Total</th>'
+                . '</tr></thead><tbody>' . $rows . '</tbody></table>'
+                . '<p style="text-align:right;"><strong>Total: $' . number_format($total, 2) . ' MXN</strong></p>';
+        } else {
+            $objects_html = '<p>No elegiste ningún objeto, así que no hay ningún pago pendiente.</p>';
+        }
+
+        $message = '<div style="font-family:Arial,sans-serif;max-width:600px;margin:30px auto;color:#333;">'
+            . '<div style="background:#25400A;padding:25px;text-align:center;color:#fff;">'
+            . '<h1 style="margin:0;">¡Recibimos tu formulario!</h1></div>'
+            . '<div style="padding:25px;">'
+            . '<p>Gracias por enviar <strong>' . esc_html($form->title) . '</strong>. Tus respuestas se guardaron correctamente.</p>'
+            . $objects_html
+            . '<p>Si tienes dudas, escríbenos por WhatsApp: '
+            . '<a href="https://wa.me/5218115249689">+52 1 81 1524 9689</a>.</p>'
+            . '</div></div>';
+
+        $sent = wp_mail(
+            $recipient,
+            'Recibimos tu formulario - ' . $form->title,
+            $message,
+            array('Content-Type: text/html; charset=UTF-8')
+        );
+
+        if (!$sent) {
+            error_log('BPF EMAIL: Could not send received email for form ID ' . absint($form->id));
+        }
+
+        return (bool) $sent;
     }
 
     private static function succeed($form, $is_ajax, $redirect_url = '')

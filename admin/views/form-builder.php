@@ -311,7 +311,7 @@ $products_enabled = !empty($schema['settings']['products']['enabled']);
             </h3>
 
             <p class="bpf-purchase-description">
-                <?php esc_html_e('Muestra los productos en el formulario sin cobrar la inscripción. Solo se cobran en Mercado Pago los productos que la persona agregue; si no agrega ninguno, el formulario se envía normal.', 'bakpak-forms'); ?>
+                <?php esc_html_e('Muestra los productos en el formulario sin cobrar la inscripción. Solo se cobran en Mercado Pago los productos que la persona agregue; si no agrega ninguno, el formulario se envía normal. No se combina con "Habilitar compras": al activar uno, el otro se apaga.', 'bakpak-forms'); ?>
             </p>
         </div>
 

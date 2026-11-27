@@ -19,6 +19,7 @@ class BPF_Admin_Forms
         add_action('admin_post_bpf_reopen_form', array(__CLASS__, 'handle_reopen'));
         add_action('admin_post_bpf_unpublish_form', array(__CLASS__, 'handle_unpublish'));
         add_action('admin_post_bpf_export_submissions', array(__CLASS__, 'handle_export_submissions'));
+        add_action('admin_post_bpf_export_orders', array('BPF_Admin_Orders', 'handle_export_orders'));
     }
 
     public static function render_page()

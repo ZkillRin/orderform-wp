@@ -187,6 +187,38 @@
             background: #3b5a1b;
         }
 
+        .bpf-thanks-note {
+            margin-bottom: 22px;
+            padding: 16px 18px;
+            border-left: 4px solid #25400A;
+            border-radius: 8px;
+            background: #f3f4ef;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .bpf-thanks-note p {
+            margin: 8px 0 0;
+        }
+
+        .bpf-thanks-whatsapp {
+            display: block;
+            margin-top: 12px;
+            padding: 14px 20px;
+            border-radius: 10px;
+            background: #25D366;
+            color: #fff;
+            font-weight: 700;
+            text-align: center;
+            text-decoration: none;
+            transition: background .2s ease;
+        }
+
+        .bpf-thanks-whatsapp:hover {
+            background: #1ebe5b;
+            color: #fff;
+        }
+
         .bpf-thanks-footer {
             margin-top: 25px;
             color: #8a9082;

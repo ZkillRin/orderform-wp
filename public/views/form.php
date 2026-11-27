@@ -564,6 +564,15 @@ $question_number = 0;
 
         </section>
 
+        <a
+            class="bpf-whatsapp-button"
+            href="<?php echo esc_url('https://wa.me/5218115249689?text=' . rawurlencode('Hola, tengo una duda sobre ' . $form->title . '.')); ?>"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            ¿Dudas? Escríbenos por WhatsApp
+        </a>
+
         <footer class="bpf-public-footer">
             <?php esc_html_e('Powered by Bakpak Forms', 'bakpak-forms'); ?>
         </footer>

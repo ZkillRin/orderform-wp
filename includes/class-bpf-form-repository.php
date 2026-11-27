@@ -186,9 +186,15 @@ public static function update_submission_status($submission_id, $status)
 
         return $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT * FROM " . self::submissions_table() . "
-                WHERE form_id = %d
-                ORDER BY submitted_at DESC",
+                "SELECT
+                    s.*,
+                    o.status AS order_status,
+                    o.payment_id AS order_payment_id
+                FROM " . self::submissions_table() . " s
+                LEFT JOIN " . $wpdb->prefix . "bpf_orders o
+                    ON o.submission_id = s.id
+                WHERE s.form_id = %d
+                ORDER BY s.submitted_at DESC",
                 absint($form_id)
             )
         );

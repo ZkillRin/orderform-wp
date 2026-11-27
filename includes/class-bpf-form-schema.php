@@ -441,7 +441,8 @@ if ($purchase_enabled) {
 
         $products_enabled = isset($settings['products'])
             && is_array($settings['products'])
-            && !empty($settings['products']['enabled']);
+            && !empty($settings['products']['enabled'])
+            && !$purchase_enabled; // Con compras activas el carrusel ya se muestra solo.
 
         return array(
             'schema_version' => self::VERSION,

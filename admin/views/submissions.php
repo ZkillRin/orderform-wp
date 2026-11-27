@@ -136,10 +136,31 @@ foreach ($submissions as $submission) {
         ? $status_map[$payment_status]
         : 'received';
 } else {
-    $status = trim((string) $submission->status);
+    // El formulario siempre es "Recibido"; el pago del objeto se muestra aparte.
+    $status = 'received';
+}
 
-    if ($status === '') {
-        $status = 'received';
+$object_label = '';
+$object_tone = 'muted';
+
+if (!$purchase_enabled && !empty($submission->order_status)) {
+    $order_state = $submission->order_status;
+    $has_payment_id = !empty($submission->order_payment_id);
+
+    if ($order_state === 'paid') {
+        $object_label = 'Pagado';
+        $object_tone = 'done';
+    } elseif ($order_state === 'refunded') {
+        $object_label = 'Reembolsado';
+    } elseif ($order_state === 'pending' && !$has_payment_id) {
+        $object_label = 'Sin pagar';
+        $object_tone = 'bad';
+    } elseif ($order_state === 'pending') {
+        $object_label = 'Confirmando pago';
+        $object_tone = 'new';
+    } else {
+        $object_label = 'Rechazado';
+        $object_tone = 'bad';
     }
 }
 
@@ -157,6 +178,8 @@ foreach ($submissions as $submission) {
             $submission->submitted_at
         ),
         'status' => $status,
+        'object_label' => $object_label,
+        'object_tone' => $object_tone,
         'status_label' => isset($status_labels[$status])
     ? $status_labels[$status]
     : ucfirst($status),
@@ -340,6 +363,12 @@ echo esc_html(
                             <i></i><?php echo esc_html($row['status_label']); ?>
                         </span>
 
+                        <?php if ($row['object_label'] !== '') : ?>
+                            <span class="bpf-status bpf-object-badge bpf-tone-<?php echo esc_attr($row['object_tone']); ?>">
+                                <i></i><?php echo esc_html('Objeto: ' . $row['object_label']); ?>
+                            </span>
+                        <?php endif; ?>
+
                         <span class="bpf-r-date"><?php echo esc_html($row['date']); ?></span>
 
                         <div class="bpf-r-tools">
@@ -427,6 +456,12 @@ echo esc_html(
                                 <span class="bpf-status bpf-tone-<?php echo esc_attr($status_tone($row['status'])); ?>">
                                     <i></i><?php echo esc_html($row['status_label']); ?>
                                 </span>
+
+                                <?php if ($row['object_label'] !== '') : ?>
+                                    <span class="bpf-status bpf-object-badge bpf-tone-<?php echo esc_attr($row['object_tone']); ?>">
+                                        <i></i><?php echo esc_html('Objeto: ' . $row['object_label']); ?>
+                                    </span>
+                                <?php endif; ?>
                             </td>
 
                             <?php foreach ($summary_questions as $index => $question) : ?>
