@@ -95,7 +95,7 @@ if ($is_paid) {
 
 <link
     rel="stylesheet"
-    href="<?php echo esc_url(plugins_url('../css/bpf-thanks.css', __FILE__)); ?>"
+    href="<?php echo esc_url(plugins_url('../css/bpf-thanks.css', __FILE__) . '?ver=' . bpf_asset_version('public/css/bpf-thanks.css')); ?>"
 >
 
 </head>
