@@ -1,0 +1,241 @@
+<?php
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class BPF_Payment_Retry
+{
+    const REUSE_MAX_AGE = 82800;
+    const LOCK_SECONDS = 15;
+
+    public static function init()
+    {
+        add_action('admin_post_nopriv_bpf_retry_payment', array(__CLASS__, 'handle'));
+        add_action('admin_post_bpf_retry_payment', array(__CLASS__, 'handle'));
+    }
+
+    public static function handle()
+    {
+        $order_id_raw = isset($_POST['bpf_order_id'])
+            ? wp_unslash($_POST['bpf_order_id'])
+            : '';
+
+        $token = isset($_POST['bpf_token'])
+            ? sanitize_text_field(wp_unslash($_POST['bpf_token']))
+            : '';
+
+        if (
+            !is_scalar($order_id_raw) ||
+            !preg_match('/^[1-9]\d*$/', (string) $order_id_raw) ||
+            !preg_match('/^[a-f0-9]{64}$/', $token)
+        ) {
+            self::not_found();
+        }
+
+        $order = BPF_Order_Repository::get_by_id(absint($order_id_raw));
+
+        if (!$order) {
+            self::not_found();
+        }
+
+        $form = BPF_Form_Repository::get_by_id(absint($order->form_id));
+
+        if (!$form) {
+            self::not_found();
+        }
+
+        $expected_token = hash_hmac(
+            'sha256',
+            absint($order->id) . '|' . absint($form->id),
+            wp_salt('auth')
+        );
+
+        if (!hash_equals($expected_token, $token)) {
+            self::not_found();
+        }
+
+        $thanks_url = add_query_arg(
+            array(
+                'bpf_order_id' => absint($order->id),
+                'bpf_token' => $token,
+            ),
+            home_url('/forms/' . sanitize_title($form->slug) . '/thanks/')
+        );
+
+        if (in_array($order->status, array('paid', 'refunded'), true)) {
+            self::go($thanks_url);
+        }
+
+        $failed = in_array($order->status, array('failed', 'cancelled', 'expired'), true);
+
+        if (!$failed && !empty($order->payment_id)) {
+            self::go($thanks_url);
+        }
+
+        if (!$failed && !empty($order->checkout_url)) {
+            $age = current_time('timestamp') - strtotime($order->updated_at);
+
+            if ($age >= 0 && $age < self::REUSE_MAX_AGE) {
+                self::go($order->checkout_url, true);
+            }
+        }
+
+        $lock_key = 'bpf_retry_lock_' . absint($order->id);
+
+        if (get_transient($lock_key)) {
+            self::go($thanks_url);
+        }
+
+        set_transient($lock_key, 1, self::LOCK_SECONDS);
+
+        $payer_email = self::payer_email($order, $form);
+
+        if ($payer_email === '') {
+            self::fail($thanks_url, $lock_key);
+        }
+
+        $items = BPF_Order_Repository::get_items($order->id);
+
+        if (empty($items)) {
+            self::fail($thanks_url, $lock_key);
+        }
+
+        $idempotency_key = wp_generate_uuid4();
+
+        $mp_result = BPF_Mercado_Pago::create_order(
+            array(
+                'order_number' => $order->order_number,
+                'total' => $order->total,
+                'form_slug' => $form->slug,
+                'order_id' => absint($order->id),
+                'form_id' => absint($order->form_id),
+            ),
+            $items,
+            $payer_email,
+            $idempotency_key
+        );
+
+        if (is_wp_error($mp_result)) {
+            self::fail($thanks_url, $lock_key);
+        }
+
+        global $wpdb;
+
+        $key_saved = $wpdb->update(
+            $wpdb->prefix . 'bpf_orders',
+            array(
+                'idempotency_key' => $idempotency_key,
+                'updated_at' => current_time('mysql'),
+            ),
+            array('id' => absint($order->id)),
+            array('%s', '%s'),
+            array('%d')
+        );
+
+        if ($key_saved === false) {
+            self::fail($thanks_url, $lock_key);
+        }
+
+        if ($order->status !== 'pending' || !empty($order->payment_id)) {
+            BPF_Order_Repository::update_status(
+                $order->id,
+                'pending',
+                '',
+                'created'
+            );
+        }
+
+        $provider_saved = BPF_Order_Repository::save_provider_order(
+            $order->id,
+            $mp_result['provider_order_id'],
+            $mp_result['checkout_url'],
+            $mp_result['payment_status']
+        );
+
+        delete_transient($lock_key);
+
+        if ($provider_saved !== 1) {
+            self::go($thanks_url);
+        }
+
+        self::go($mp_result['checkout_url'], true);
+    }
+
+    private static function payer_email($order, $form)
+    {
+        if (empty($order->submission_id)) {
+            return '';
+        }
+
+        $submission = BPF_Form_Repository::get_submission_by_id(
+            absint($order->submission_id)
+        );
+
+        if (!$submission) {
+            return '';
+        }
+
+        $responses = json_decode($submission->response_data, true);
+        $schema = BPF_Form_Schema::validate($form->form_schema);
+
+        if (
+            is_wp_error($schema) ||
+            !is_array($schema) ||
+            !is_array($responses)
+        ) {
+            return '';
+        }
+
+        foreach ($schema['sections'] as $section) {
+            foreach ($section['questions'] as $question) {
+                if (
+                    isset($question['id'], $question['type']) &&
+                    $question['type'] === 'email'
+                ) {
+                    $qid = sanitize_html_class($question['id']);
+                    $candidate = isset($responses[$qid])
+                        ? sanitize_email($responses[$qid])
+                        : '';
+
+                    if (is_email($candidate)) {
+                        return $candidate;
+                    }
+                }
+            }
+        }
+
+        return '';
+    }
+
+    private static function fail($thanks_url, $lock_key)
+    {
+        delete_transient($lock_key);
+
+        self::go(add_query_arg('bpf_retry_error', '1', $thanks_url));
+    }
+
+    private static function go($url, $external = false)
+    {
+        nocache_headers();
+
+        if ($external) {
+            wp_redirect(esc_url_raw($url));
+        } else {
+            wp_safe_redirect(esc_url_raw($url));
+        }
+
+        exit;
+    }
+
+    private static function not_found()
+    {
+        status_header(404);
+        nocache_headers();
+
+        $error_message = __('This form is unavailable or does not exist.', 'bakpak-forms');
+
+        require BPF_PLUGIN_DIR . 'public/views/not-found.php';
+        exit;
+    }
+}

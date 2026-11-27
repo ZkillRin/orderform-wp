@@ -43,6 +43,7 @@ require_once BPF_PLUGIN_DIR . 'includes/class-bpf-file-storage.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-forms.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-public.php';
 require_once BPF_PLUGIN_DIR . 'includes/class-bpf-public-submission.php';
+require_once BPF_PLUGIN_DIR . 'includes/class-bpf-payment-retry.php';
 
 register_activation_hook(
     __FILE__,
@@ -67,6 +68,11 @@ add_action(
 add_action(
     'plugins_loaded',
     array('BPF_Public_Submission', 'init')
+);
+
+add_action(
+    'plugins_loaded',
+    array('BPF_Payment_Retry', 'init')
 );
 
 add_action(

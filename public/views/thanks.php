@@ -146,13 +146,13 @@ if ($is_paid) {
                     <h1>Tu pago fue rechazado</h1>
                     <p>
                         Mercado Pago no pudo procesar tu pago.
-                        Vuelve al formulario y llénalo de nuevo para intentarlo otra vez.
+                        Escríbenos por WhatsApp y te ayudamos.
                     </p>
                 <?php else : ?>
                     <h1>Tu pago no se completó</h1>
                     <p>
                         El tiempo para pagar terminó o la orden fue cancelada.
-                        Vuelve al formulario y llénalo de nuevo para intentarlo otra vez.
+                        Escríbenos por WhatsApp y te ayudamos.
                     </p>
                 <?php endif; ?>
             </header>
@@ -164,7 +164,7 @@ if ($is_paid) {
                 <h1>No completaste tu pago</h1>
                 <p>
                     No se registró ningún pago para esta orden.
-                    Vuelve al formulario para intentarlo de nuevo.
+                    Escríbenos por WhatsApp si necesitas ayuda.
                 </p>
             </header>
 
@@ -202,7 +202,7 @@ if ($is_paid) {
                         <b>sin pagar</b>.
                     </p>
                     <p>
-                        Si todavía los quieres, puedes intentarlo de nuevo.
+                        Si todavía los quieres, escríbenos por WhatsApp.
                         Si no, no tienes que hacer nada más.
                     </p>
                 </div>
@@ -288,12 +288,14 @@ if ($is_paid) {
 
             <?php endif; ?>
 
-            <a
-                class="bpf-thanks-button"
-                href="<?php echo esc_url(home_url('/forms/' . $form->slug . '/')); ?>"
-            >
-                <?php echo ($is_abandoned || $is_failed) ? 'Intentar pagar mis objetos de nuevo' : 'Volver al formulario'; ?>
-            </a>
+            <?php if (!($is_abandoned || $is_failed)) : ?>
+                <a
+                    class="bpf-thanks-button"
+                    href="<?php echo esc_url(home_url('/forms/' . $form->slug . '/')); ?>"
+                >
+                    Volver al formulario
+                </a>
+            <?php endif; ?>
 
             <a
                 class="bpf-thanks-whatsapp"
