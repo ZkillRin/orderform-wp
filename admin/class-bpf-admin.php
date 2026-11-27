@@ -77,7 +77,7 @@ if ($page !== 'bakpak-forms') {
             'bpf-admin',
             BPF_PLUGIN_URL . 'admin/css/bpf-admin.css',
             array(),
-            BPF_VERSION
+            bpf_asset_version('admin/css/bpf-admin.css')
         );
 
         $action = isset($_GET['action'])
@@ -91,14 +91,14 @@ if ($page !== 'bakpak-forms') {
                 'bpf-builder',
                 BPF_PLUGIN_URL . 'admin/css/bpf-builder.css',
                 array('bpf-admin'),
-                BPF_VERSION
+                bpf_asset_version('admin/css/bpf-builder.css')
             );
 
             wp_enqueue_script(
                 'bpf-form-builder',
                 BPF_PLUGIN_URL . 'admin/js/bpf-form-builder.js',
                 array(),
-                BPF_VERSION,
+                bpf_asset_version('admin/js/bpf-form-builder.js'),
                 true
             );
 
@@ -106,7 +106,7 @@ if ($page !== 'bakpak-forms') {
                 'bpf-form-builder',
                 'BPFBuilder',
                 array(
-                    'previewCssUrl' => BPF_PLUGIN_URL . 'admin/css/bpf-preview.css',
+                    'previewCssUrl' => BPF_PLUGIN_URL . 'admin/css/bpf-preview.css?ver=' . bpf_asset_version('admin/css/bpf-preview.css'),
                 )
             );
         }

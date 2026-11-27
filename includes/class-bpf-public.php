@@ -135,21 +135,21 @@ $token = isset($_GET['bpf_token'])
             'bpf-preview',
             BPF_PLUGIN_URL . 'admin/css/bpf-preview.css',
             array(),
-            BPF_VERSION
+            bpf_asset_version('admin/css/bpf-preview.css')
         );
 
         wp_enqueue_style(
             'bpf-public',
             BPF_PLUGIN_URL . 'public/css/bpf-public.css',
             array('bpf-preview'),
-            BPF_VERSION
+            bpf_asset_version('public/css/bpf-public.css')
         );
 
         wp_enqueue_script(
             'bpf-public',
             BPF_PLUGIN_URL . 'public/js/bpf-public.js',
             array(),
-            BPF_VERSION,
+            bpf_asset_version('public/js/bpf-public.js'),
             true
         );
     }
